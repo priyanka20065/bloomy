@@ -1,0 +1,5 @@
+﻿target
+mvn.out
+mvn-out.txt
+out.log
+err.log

@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bloomly-db
+    environment:
+      POSTGRES_DB: bloomly
+      POSTGRES_USER: bloomly
+      POSTGRES_PASSWORD: bloomly
+    ports:
+      - "5432:5432"
+    volumes:
+      - bloomly-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloomly -d bloomly"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  bloomly-data:

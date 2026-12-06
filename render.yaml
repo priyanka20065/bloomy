@@ -1,0 +1,30 @@
+﻿# Render Blueprint. Create a "Blueprint" from this repo and fill in the secrets marked sync:false.
+services:
+  - type: web
+    name: bloomly-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_URL
+        value: jdbc:postgresql://ep-falling-block-beaha7l8-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require
+      - key: DB_USER
+        value: neondb_owner
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET      # at least 32 random bytes
+        sync: false
+      - key: FILES_KEY       # base64 of exactly 32 random bytes
+        sync: false
+      - key: CORS_ORIGINS    # your frontend https origin
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-3.5-flash
+      - key: AI_API_KEY
+        sync: false
+

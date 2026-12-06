@@ -1,0 +1,14 @@
+# Production profile. Activate with SPRING_PROFILES_ACTIVE=prod.
+# This profile has NO secret defaults: JWT_SECRET, FILES_KEY and DB_PASSWORD
+# must be set in the environment, or startup fails on the unresolved placeholder.
+# Error handling (no stack traces) and response compression are inherited from application.yml.
+
+spring:
+  datasource:
+    password: ${DB_PASSWORD}
+
+bloomly:
+  jwt:
+    secret: ${JWT_SECRET}
+  files:
+    key: ${FILES_KEY}

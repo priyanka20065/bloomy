@@ -1,0 +1,15 @@
+﻿# Build output
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+# Logs and local run output
+*.log
+backend/mvn.out
+backend/mvn-out.txt
+backend/out.log
+backend/err.log
+# Local secrets (never commit)
+.env
+.env.*
+*.pem

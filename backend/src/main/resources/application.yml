@@ -1,0 +1,55 @@
+server:
+  port: ${PORT:8090}
+  error:
+    # Never expose stack traces or exception class names in error bodies.
+    include-stacktrace: never
+    include-exception: false
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain,text/html,application/javascript,text/css
+    # Responses smaller than 1KB are sent uncompressed: gzip overhead outweighs the saving.
+    min-response-size: 1KB
+
+spring:
+  application:
+    name: bloomly
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bloomly}
+    username: ${DB_USER:bloomly}
+    password: ${DB_PASSWORD:bloomly}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 12MB
+
+bloomly:
+  jwt:
+    # Override with a long random value in production: JWT_SECRET
+    secret: ${JWT_SECRET:bloomly-dev-secret-change-me-bloomly-dev-secret-change-me}
+    expiry-hours: 720
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  ai:
+    # Server-side only: never sent to the browser. provider: none | openai | gemini
+    provider: ${AI_PROVIDER:none}
+    api-key: ${AI_API_KEY:}
+    # Blank = provider default (openai: gpt-4o-mini, gemini: gemini-2.5-flash)
+    model: ${AI_MODEL:}
+    base-url: ${AI_BASE_URL:}
+    timeout-seconds: 30
+    scans-per-hour: 20
+    transcribes-per-hour: 30
+    chats-per-hour: 60
+    # Blank = provider default (openai: whisper-1). Gemini uses bloomly.ai.model.
+    transcribe-model: ${AI_TRANSCRIBE_MODEL:}
+  files:
+    # 32-byte AES-256 key, base64. The default is a fixed DEV ONLY value: set FILES_KEY in production.
+    # Changing the key makes every previously stored file unreadable.
+    key: ${FILES_KEY:Ymxvb21seS1kZXYtb25seS1maWxlcy1rZXktMzJiISE=}
+    quota-bytes: 262144000

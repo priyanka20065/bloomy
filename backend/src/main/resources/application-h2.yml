@@ -1,0 +1,6 @@
+# Local smoke-test profile without Postgres: run with  -Dspring-boot.run.profiles=h2
+spring:
+  datasource:
+    url: jdbc:h2:mem:bloomly;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
