@@ -18,7 +18,7 @@ The `prod` profile has no secret defaults. If `JWT_SECRET`, `FILES_KEY` or `DB_P
 | `CORS_ORIGINS` | No, but set it | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list. Set it to your HTTPS frontend origin. |
 | `AI_PROVIDER` | No | `none` | `none`, `openai` or `gemini`. |
 | `AI_API_KEY` | Only if AI is on | empty | Server-side only. Never sent to the browser. |
-| `AI_MODEL` | No | empty | Blank uses the provider default. |
+| `AI_MODEL` | No | empty | Blank uses the provider default. For Gemini this is an ordered, comma-separated list (default `gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite`); the next model is tried on 404, 429, 500, 503, a timeout or an empty reply, and the chain stays under 25 s. |
 | `AI_BASE_URL` | No | empty | Optional override. |
 | `AI_TRANSCRIBE_MODEL` | No | empty | Blank uses the provider default. |
 | `SPRING_PROFILES_ACTIVE` | Yes | none | Set to `prod`. |

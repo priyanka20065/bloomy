@@ -53,11 +53,14 @@ public class AiConfig {
                 return new OpenAiClient(rc, m.isEmpty() ? OpenAiClient.DEFAULT_MODEL : m, transcribeModel);
             }
             case "gemini" -> {
-                RestClient rc = RestClient.builder().requestFactory(f)
+                SimpleClientHttpRequestFactory gf = new SimpleClientHttpRequestFactory();
+                gf.setConnectTimeout(Duration.ofSeconds(5));
+                gf.setReadTimeout(Duration.ofMillis(Math.min(timeoutSeconds * 1000L, GeminiClient.ATTEMPT_MS)));
+                RestClient rc = RestClient.builder().requestFactory(gf)
                         .baseUrl(base.isEmpty() ? GeminiClient.DEFAULT_BASE : base)
                         .defaultHeader("x-goog-api-key", apiKey.trim())
                         .defaultHeader("Content-Type", "application/json").build();
-                return new GeminiClient(rc, m.isEmpty() ? GeminiClient.DEFAULT_MODEL : m);
+                return new GeminiClient(rc, m);
             }
             default -> {
                 return new NoopAiClient();

@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -14,15 +16,75 @@ import java.util.Map;
 /** Gemini generateContent with inline image data and responseMimeType application/json. */
 public class GeminiClient implements AiClient {
     private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
-    static final String DEFAULT_MODEL = "gemini-2.5-flash";
+    static final String DEFAULT_MODEL = "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite";
+    /** Per-attempt read timeout and whole-chain budget (the Netlify proxy gives up at about 30 s). */
+    static final long ATTEMPT_MS = 12_000;
+    static final long BUDGET_MS = 25_000;
     static final String DEFAULT_BASE = "https://generativelanguage.googleapis.com";
 
     private final RestClient http;
-    private final String model;
+    private final List<String> models;
+    private final long attemptMs;
+    private final long budgetMs;
 
     public GeminiClient(RestClient http, String model) {
+        this(http, model, ATTEMPT_MS, BUDGET_MS);
+    }
+
+    GeminiClient(RestClient http, String model, long attemptMs, long budgetMs) {
         this.http = http;
-        this.model = model;
+        this.models = parseModels(model);
+        this.attemptMs = attemptMs;
+        this.budgetMs = budgetMs;
+    }
+
+    /** Comma-separated ordered list; blank falls back to the default list. */
+    static List<String> parseModels(String spec) {
+        List<String> out = new ArrayList<>();
+        if (spec != null) for (String s : spec.split(",")) if (!s.isBlank() && !out.contains(s.trim())) out.add(s.trim());
+        // The default models always follow the configured ones as a last resort, so one overloaded or retired
+        // model (a stale AI_MODEL on the host) cannot switch every AI feature off.
+        for (String d : DEFAULT_MODEL.split(",")) if (!out.contains(d)) out.add(d);
+        return List.copyOf(out);
+    }
+
+    List<String> models() { return models; }
+
+    private static boolean fallbackStatus(int s) {
+        return s == 404 || s == 429 || s == 500 || s == 503;
+    }
+
+    /**
+     * Calls the models in order and returns the first non-blank reply text, or null when none answered.
+     * Falls back on 404, 429, 500, 503, I/O timeouts and empty replies; stops on any other error (400, 401, 403).
+     * Logs only the model name and status code.
+     */
+    private String generate(Map<String, Object> body) {
+        long start = System.nanoTime();
+        for (int i = 0; i < models.size(); i++) {
+            String m = models.get(i);
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            if (i > 0 && elapsedMs + attemptMs > budgetMs) {
+                log.warn("Gemini fallback budget used up before model {}", m);
+                return null;
+            }
+            try {
+                JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", m).body(body).retrieve().body(JsonNode.class);
+                String text = extractText(res);
+                if (text != null && !text.isBlank()) return text;
+                log.warn("Gemini model {} returned an empty reply", m);
+            } catch (RestClientResponseException e) {
+                int s = e.getStatusCode().value();
+                log.warn("Gemini model {} failed with status {}", m, s);
+                if (!fallbackStatus(s)) return null;
+            } catch (ResourceAccessException e) {
+                log.warn("Gemini model {} failed: {}", m, e.getCause() instanceof java.net.SocketTimeoutException ? "timeout" : "io error");
+            } catch (Exception e) {
+                log.warn("Gemini model {} failed: {}", m, e.getClass().getSimpleName());
+                return null;
+            }
+        }
+        return null;
     }
 
     @Override public boolean enabled() { return true; }
@@ -37,8 +99,7 @@ public class GeminiClient implements AiClient {
                         Map.of("inline_data", Map.of("mime_type", mime, "data", Base64.getEncoder().encodeToString(image)))))),
                 "generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.2));
         try {
-            JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", model).body(body).retrieve().body(JsonNode.class);
-            return FoodScanParser.parse(extractText(res), provider());
+            return FoodScanParser.parse(generate(body), provider());
         } catch (AiException e) {
             throw e;
         } catch (Exception e) {
@@ -57,8 +118,7 @@ public class GeminiClient implements AiClient {
                         Map.of("inline_data", Map.of("mime_type", mime, "data", Base64.getEncoder().encodeToString(audio)))))),
                 "generationConfig", Map.of("temperature", 0.0));
         try {
-            JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", model).body(body).retrieve().body(JsonNode.class);
-            return Transcripts.clean(extractText(res));
+            return Transcripts.clean(generate(body));
         } catch (AiException e) {
             throw e;
         } catch (Exception e) {
@@ -70,8 +130,7 @@ public class GeminiClient implements AiClient {
     public String chat(List<ChatTurn> history, String message, List<String> memories) {
         Map<String, Object> body = chatBody(history, message, memories);
         try {
-            JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", model).body(body).retrieve().body(JsonNode.class);
-            String reply = ChatPrompt.clamp(extractText(res));
+            String reply = ChatPrompt.clamp(generate(body));
             if (reply.isEmpty()) throw chatFailed();
             return reply;
         } catch (AiException e) {

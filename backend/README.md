@@ -35,7 +35,7 @@ Tests (H2): `mvn test`. Build the jar: `mvn -DskipTests package`, then `java -ja
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
 | `AI_PROVIDER` | `none` | `none`, `openai` or `gemini`. Anything else behaves as `none` |
 | `AI_API_KEY` | empty | Provider API key. Blank means AI is off. Server-side only: never sent to the browser and never logged |
-| `AI_MODEL` | provider default | Vision-capable model name. Defaults: `gpt-4o-mini` (openai), `gemini-2.5-flash` (gemini) |
+| `AI_MODEL` | provider default | Vision-capable model name. Defaults: `gpt-4o-mini` (openai), `gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite` (gemini). For Gemini, `AI_MODEL` may be a comma-separated ordered list: chat, food scan and transcription try each model in turn and fall back on HTTP 404, 429, 500, 503, a timeout or an empty reply (not on 400, 401 or 403). Each attempt times out after 12 s and the whole chain stays under 25 s. Logs carry only the model name and status code |
 | `AI_TRANSCRIBE_MODEL` | provider default | Speech-to-text model for OpenAI. Default `whisper-1`. Gemini uses `AI_MODEL` |
 | `FILES_KEY` | dev value | Base64 of a 32-byte AES-256 key that encrypts stored files. The default is for local use only: set your own in production. Changing it makes stored files unreadable |
 | `AI_BASE_URL` | provider default | Optional override (`https://api.openai.com/v1`, `https://generativelanguage.googleapis.com`), for proxies or compatible gateways |
