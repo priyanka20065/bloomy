@@ -42,10 +42,12 @@ export function NutritionInsights() {
   const water = useRecordSet<WaterData>('water', { from, to: today })
   const goal = profile.waterGoalMl && profile.waterGoalMl > 0 ? profile.waterGoalMl : DEFAULT_WATER_GOAL_ML
   const waterMap = useMemo(() => waterByDate(water.items), [water.items])
-  const s = useMemo(
-    () => summarize({ meals: m.meals, water: waterMap, waterGoalMl: goal, targets: m.targets, today, days, goals: profile.goals, conditions: profile.conditions }),
-    [m.meals, waterMap, goal, m.targets, today, days, profile.goals, profile.conditions],
-  )
+  const male = profile.sex === 'male'
+  const s = useMemo(() => {
+    // The PCOS tip is a cycle-related feature, so male profiles never get it from a stored PCOS goal or condition.
+    const keep = (list: string[] | undefined) => (male ? list?.filter((x) => !x.toLowerCase().includes('pcos')) : list)
+    return summarize({ meals: m.meals, water: waterMap, waterGoalMl: goal, targets: m.targets, today, days, goals: keep(profile.goals), conditions: keep(profile.conditions) })
+  }, [m.meals, waterMap, goal, m.targets, today, days, profile.goals, profile.conditions, male])
   const error = m.error ?? water.error
   const loading = m.loading || water.loading
   const retry = () => {

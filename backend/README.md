@@ -483,3 +483,5 @@ Condition hubs are private to users who chose the condition; the server only val
   - `migraine`: aura, nausea, light_sensitivity, sound_sensitivity, neck_tension, dizziness, fatigue, visual_disturbance
 - **Reading ranges (hand-entered, stored as entered, never interpreted):** `glucose_mg_dl` 20-600, `systolic` 60-260 (whole), `diastolic` 30-160 (whole), `headache_level` 0-10 (whole). They are range-checked wherever present on a new-hub check-in.
 - Tests: `ConditionHubRulesTest`.
+## Profile sex field
+The profile accepts an optional `sex` with one of `female`, `male`, `other` or `prefer_not`; any other value is a 400 naming `sex`, and `null` clears it. The server only stores and validates it. The app hides the Period Tracker, cycle cards and PCOS only for `male`; existing users with no value keep everything, and no data is ever deleted. Rules live in `ProfileRules.java`. Tests: `ProfileSexRulesTest`.

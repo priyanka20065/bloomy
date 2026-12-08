@@ -1,6 +1,7 @@
 import { validateBunnyName } from './bunny/name'
 import { CONDITION_OPTIONS } from './conditions'
 import { parseISO, todayISO } from './dates'
+import { cycleFeaturesEnabled, pcosAvailable, type Sex } from './sex'
 import {
   DEFAULT_BUNNY_NAME,
   HHMM,
@@ -28,6 +29,24 @@ export const GOALS = [
   'Stay organised',
 ]
 export const CONDITIONS = [...CONDITION_OPTIONS.map((o) => o.label), 'None', 'Other']
+const PCOS_LABEL = CONDITION_OPTIONS.find((o) => o.id === 'pcos')?.label ?? 'PCOS'
+
+/** Condition chips offered for a sex; PCOS is left out for male. */
+export const conditionChoices = (sex: string | undefined): string[] =>
+  pcosAvailable({ sex }) ? CONDITIONS : CONDITIONS.filter((c) => c !== PCOS_LABEL)
+
+/** Remove PCOS from a condition list when the sex is male. */
+export const conditionsForSex = (list: string[], sex: string | undefined): string[] =>
+  pcosAvailable({ sex }) ? list : list.filter((c) => c !== PCOS_LABEL)
+
+/** Next/previous step to open, skipping the cycle step (6) for male. */
+export function nextStep(step: number, sex: string | undefined): number {
+  return step + 1 === CYCLE_STEP && !cycleFeaturesEnabled({ sex }) ? step + 2 : step + 1
+}
+export function prevStep(step: number, sex: string | undefined): number {
+  return step - 1 === CYCLE_STEP && !cycleFeaturesEnabled({ sex }) ? step - 2 : step - 1
+}
+const CYCLE_STEP = 6
 export const OUTFITS = ['none', 'bow', 'flower crown', 'hoodie']
 export const ACCESSORIES = ['none', 'glasses', 'scarf', 'heart badge']
 export const BACKGROUNDS = ['garden', 'clouds', 'night sky', 'blossom']
@@ -46,6 +65,7 @@ export interface Draft {
   bunnyName: string
   goals: string[]
   age: string
+  sex: Sex | ''
   heightCm: string
   weightKg: string
   consent: boolean
@@ -94,10 +114,11 @@ export function draftFromProfile(p: BloomlyProfile): Draft {
     bunnyName: p.bunnyName ?? DEFAULT_BUNNY_NAME,
     goals: p.goals,
     age: s(p.age),
+    sex: p.sex ?? '',
     heightCm: s(p.heightCm),
     weightKg: s(p.weightKg),
     consent: p.consent?.healthData ?? false,
-    conditions: other ? [...known, 'Other'] : known,
+    conditions: conditionsForSex(other ? [...known, 'Other'] : known, p.sex),
     otherCondition: other,
     allergies: p.allergies ?? [],
     medicines: p.medicines ?? [],
@@ -194,10 +215,10 @@ export function payloadForStep(step: number, d: Draft, now: Date = new Date()): 
     case 3:
       return { goals: d.goals }
     case 4:
-      return { age: numOrNull(d.age), heightCm: numOrNull(d.heightCm), weightKg: numOrNull(d.weightKg) }
+      return { age: numOrNull(d.age), sex: d.sex || null, heightCm: numOrNull(d.heightCm), weightKg: numOrNull(d.weightKg) }
     case 5: {
       if (!d.consent) return { consent: { healthData: false, at: now.toISOString() }, conditions: null, allergies: null, medicines: null }
-      const conditions = d.conditions.filter((c) => c !== 'Other')
+      const conditions = conditionsForSex(d.conditions, d.sex).filter((c) => c !== 'Other')
       const other = d.otherCondition.trim()
       if (d.conditions.includes('Other') && other) conditions.push(other)
       return {

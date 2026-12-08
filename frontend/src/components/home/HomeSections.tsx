@@ -14,6 +14,7 @@ import { useProfile } from '../../lib/auth'
 import { heroReminder } from '../../lib/profile'
 import { CHECKLIST_ITEMS, PHASE_TIP, SAMPLE_LIFESTYLE } from '../../data/sample'
 import { useChosenConditions } from '../../lib/hooks/useChosenConditions'
+import { useCycleFeatures } from '../../lib/hooks/useCycleFeatures'
 import { parseMeal, sumMacros, targetsFor } from '../../lib/nutrition'
 
 export interface WaterState {
@@ -327,6 +328,7 @@ const QUICK = [
 
 export function QuickActions() {
   const navigate = useNavigate()
+  const cycleOn = useCycleFeatures()
   const [pressed, setPressed] = useState<string | null>(null)
   return (
     <section className="rounded-3xl bg-surface-container-high/60 p-4 backdrop-blur-md" aria-label="Instant sanctuary log">
@@ -334,7 +336,7 @@ export function QuickActions() {
         <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary">Instant sanctuary log</span>
       </div>
       <div className="grid grid-cols-4 gap-2.5">
-        {QUICK.map((q) => (
+        {QUICK.filter((q) => cycleOn || q.to !== '/health/period-tracker').map((q) => (
           <button
             key={q.to}
             type="button"

@@ -17,6 +17,7 @@ import { addDays } from '../lib/dates'
 import { useCycle } from '../lib/hooks/useCycle'
 import { useDailyDoc } from '../lib/hooks/useDailyDoc'
 import { useChosenConditions } from '../lib/hooks/useChosenConditions'
+import { useCycleFeatures } from '../lib/hooks/useCycleFeatures'
 import { usePcosSnapshot } from '../lib/hooks/usePcosSnapshot'
 import { fmtAvg } from '../components/wellness/TrendCards'
 import {
@@ -331,6 +332,9 @@ function HarmonyCard() {
   const tip = PHASE_TIP[info.phase]
   // The PCOS card and its 'Open PCOS Hub' link are only for users who chose PCOS.
   const pcosChosen = useChosenConditions().includes('pcos')
+  const cycleOn = useCycleFeatures()
+  // Every card on this page is a cycle card (dial, ribbon, symptoms, hormone tip, snapshot), so male profiles see only the module tiles.
+  if (!cycleOn) return <HubTiles tab="health" />
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-2">

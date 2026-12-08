@@ -14,6 +14,7 @@ import { SectionHeader } from '../components/ui/SectionHeader'
 import { Tile, TileGrid } from '../components/ui/Tile'
 import { useAuth } from '../lib/auth'
 import { useCycle } from '../lib/hooks/useCycle'
+import { useCycleFeatures } from '../lib/hooks/useCycleFeatures'
 import { useWater } from '../lib/hooks/useWater'
 import { NAV_ITEMS } from '../lib/nav'
 import type { Accent } from '../components/ui/accents'
@@ -29,12 +30,13 @@ export function Home() {
   const { user } = useAuth()
   const first = user?.name.split(' ')[0] ?? 'there'
   const { info, hasData } = useCycle()
+  const cycleOn = useCycleFeatures()
   const water = useWater()
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-2">
-        <HeroCard firstName={first} cycle={hasData ? info : null} water={water} />
-        <CycleCard cycle={hasData ? info : null} />
+        <HeroCard firstName={first} cycle={cycleOn && hasData ? info : null} water={water} />
+        {cycleOn && <CycleCard cycle={hasData ? info : null} />}
         <div className="lg:col-span-2">
           <TodayAtAGlance />
         </div>

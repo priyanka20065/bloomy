@@ -1,3 +1,5 @@
+import { isSex, type Sex } from './sex'
+
 /** Typed view of the untyped `user.profile` map. Parsing is defensive: wrong types are dropped, never thrown. */
 export type ActivityLevel = 'low' | 'light' | 'moderate' | 'active'
 export const ACTIVITY_LEVELS: ActivityLevel[] = ['low', 'light', 'moderate', 'active']
@@ -46,6 +48,8 @@ export interface ActivityGoals {
 export interface BloomlyProfile {
   goals: string[]
   age?: number
+  /** 'female' | 'male' | 'other' | 'prefer_not'. Only 'male' hides cycle and PCOS features. */
+  sex?: Sex
   heightCm?: number
   weightKg?: number
   conditions?: string[]
@@ -149,6 +153,7 @@ export function parseProfile(raw: unknown): BloomlyProfile {
   return {
     goals: strs(p.goals) ?? [],
     age: num(p.age),
+    sex: isSex(p.sex) ? p.sex : undefined,
     heightCm: num(p.heightCm),
     weightKg: num(p.weightKg),
     conditions: strs(p.conditions),
@@ -196,7 +201,7 @@ export const DEFAULT_BUNNY_NAME = 'Bloom'
 export function heroReminder(p: BloomlyProfile, waterGoalMl: number): string {
   for (const g of p.goals) {
     if (g === 'Hydration') return `A glass of water now keeps you on the way to your ${waterGoalMl.toLocaleString()} ml goal today.`
-    if (g === 'PCOS care') return 'Spearmint tea and a gentle walk are soothing choices many people with PCOS enjoy today.'
+    if (g === 'PCOS care' && p.sex !== 'male') return 'Spearmint tea and a gentle walk are soothing choices many people with PCOS enjoy today.'
     if (g === 'Better sleep') return p.bedTime ? `Try winding down around ${p.bedTime} tonight so bedtime feels calm.` : 'A calm wind-down tonight can help you sleep better.'
     if (g === 'Mindful eating') return 'Take a slow breath before your next meal and notice how it tastes.'
     if (g === 'Move more') return 'A short stretch or walk is a lovely way to move today.'

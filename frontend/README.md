@@ -447,3 +447,5 @@ Condition hubs are private. A hub appears (Health modules, related links, search
 - **Unchosen hub URLs:** visiting a hub URL for a condition the user did not choose renders the normal NotFound page, with no condition name in the page or the document title. Related links to an unchosen hub fall back to `/health`.
 - **Readings:** hand-entered readings (glucose, blood pressure, headache level) are shown exactly as entered, with no interpretation, target or advice.
 - Tests: `conditions.test.ts`, `conditions.property.test.ts`, `condition-hubs.test.tsx`, `health-profile.test.tsx`.
+## Sex-aware features
+Onboarding step 4 and **Health profile** have an optional **Sex** choice (`female`, `male`, `other`, `prefer_not`; helpers in `src/lib/sex.ts`). The Period Tracker, cycle cards, the onboarding cycle step and the PCOS condition are hidden only when the value is `male`. Users with any other value, and existing users with no value, keep everything. Nothing is deleted: logged data stays on the server and returns if the value changes back. Tests: `src/test/sex-gating.test.tsx`.

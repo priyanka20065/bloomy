@@ -9,8 +9,11 @@ import { SpeechBubble } from '../components/ui/SpeechBubble'
 import { ApiError } from '../lib/api'
 import { useAuth, useProfile } from '../lib/auth'
 import { cn } from '../lib/cn'
+import { cycleFeaturesEnabled } from '../lib/sex'
 import {
   draftFromProfile,
+  nextStep,
+  prevStep,
   OPTIONAL_STEPS,
   payloadForStep,
   startStep,
@@ -38,7 +41,11 @@ export function Onboarding() {
   const { profile, patchProfile } = useProfile()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [step, setStepState] = useState(() => startStep(params.get('step'), profile.onboardingStep))
+  const [step, setStepState] = useState(() => {
+    const start = startStep(params.get('step'), profile.onboardingStep)
+    // The cycle step does not exist for male users, so a direct ?step=6 landing opens step 7.
+    return start === 6 && !cycleFeaturesEnabled(profile) ? 7 : start
+  })
   const [draft, setDraft] = useState<Draft>(() => draftFromProfile(profile))
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
@@ -81,9 +88,9 @@ export function Onboarding() {
       return
     }
     const last = step === TOTAL_STEPS
-    void save(payloadForStep(step, draft), last ? TOTAL_STEPS : step + 1, last)
+    void save(payloadForStep(step, draft), last ? TOTAL_STEPS : nextStep(step, draft.sex), last)
   }
-  const onSkip = () => void save({}, step + 1)
+  const onSkip = () => void save({}, nextStep(step, draft.sex))
 
   const optional = OPTIONAL_STEPS.includes(step)
   const name = draft.bunnyName.trim() || 'Bloom'
@@ -134,7 +141,7 @@ export function Onboarding() {
 
         <footer className="sticky bottom-0 z-20 flex items-center gap-2 border-t border-hairline bg-surface/90 px-margin py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md lg:rounded-b-3xl lg:px-8">
           {step > 1 && (
-            <PillButton variant="ghost" icon="arrow_back" disabled={saving} onClick={() => goTo(step - 1)}>
+            <PillButton variant="ghost" icon="arrow_back" disabled={saving} onClick={() => goTo(prevStep(step, draft.sex))}>
               Back
             </PillButton>
           )}

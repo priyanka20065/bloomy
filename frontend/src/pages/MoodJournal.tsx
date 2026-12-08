@@ -12,6 +12,7 @@ import { MoodForm } from '../components/mood/MoodForm'
 import { Card, EmptyState, ErrorState, SectionHeader, Skeleton, useToast } from '../components/ui'
 import { addDays, parseISO, toISO, todayISO } from '../lib/dates'
 import { useCycle } from '../lib/hooks/useCycle'
+import { useCycleFeatures } from '../lib/hooks/useCycleFeatures'
 import { useJournal } from '../lib/hooks/useJournal'
 import { useMoodLog } from '../lib/hooks/useMoodLog'
 import { useSleepLog } from '../lib/hooks/useSleepLog'
@@ -72,7 +73,8 @@ export function MoodJournal() {
   const { input, hasData } = useCycle()
   const [date, setDate] = useState(today)
   const sleepHours = useMemo(() => new Map(sleep.entries.map((s) => [s.date, s.durationMin / 60])), [sleep.entries])
-  const cycle = hasData ? { lastPeriodStart: input.lastPeriodStart, cycleLength: input.cycleLength, periodLength: input.periodLength } : null
+  const cycleOn = useCycleFeatures()
+  const cycle = cycleOn && hasData ? { lastPeriodStart: input.lastPeriodStart, cycleLength: input.cycleLength, periodLength: input.periodLength } : null
   const offline = useOptionalOffline()
   const queued = offline?.entries
   const waiting = useMemo(() => (queued ? waitingMoods(queued, mood.clientIds) : []), [queued, mood.clientIds])

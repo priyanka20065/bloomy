@@ -10,7 +10,9 @@ import { Chip } from '../components/ui/Chip'
 import { TextInput } from '../components/ui/TextInput'
 import { useToast } from '../components/ui/Toast'
 import { useProfile } from '../lib/auth'
-import { CONDITIONS, draftFromProfile } from '../lib/onboarding'
+import { conditionChoices, conditionsForSex, draftFromProfile } from '../lib/onboarding'
+import type { Sex } from '../lib/sex'
+import { SexChips } from '../components/onboarding/SexChips'
 
 export const OTHER_MAX_LENGTH = 60
 
@@ -41,6 +43,7 @@ export function HealthProfile() {
   const [consent, setConsent] = useState(initial.current.consent)
   const [conditions, setConditions] = useState<string[]>(initial.current.conditions)
   const [other, setOther] = useState(initial.current.otherCondition)
+  const [sex, setSex] = useState<Sex | ''>(initial.current.sex)
   const [pending, setPending] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const mounted = useRef(true)
@@ -62,9 +65,22 @@ export function HealthProfile() {
     setConditions((cur) => (c === 'None' ? (cur.includes('None') ? [] : ['None']) : toggleIn(cur.filter((x) => x !== 'None'), c)))
   }
 
+  const pickSex = async (next: Sex | '') => {
+    const previous = sex
+    setAnnouncement('')
+    setSex(next)
+    setConditions((cur) => conditionsForSex(cur, next))
+    try {
+      await patchProfile({ sex: next || null })
+    } catch {
+      if (mounted.current) setSex(previous)
+      toast.show(HEALTH_PROFILE_COPY.failure, 'error')
+    }
+  }
+
   const onSave = async () => {
     if (pending || off || tooLong) return
-    const list = conditions.filter((c) => c !== 'Other')
+    const list = conditionsForSex(conditions, sex).filter((c) => c !== 'Other')
     const text = other.trim()
     if (otherOn && text) list.push(text)
     setPending(true)
@@ -91,12 +107,13 @@ export function HealthProfile() {
         </h2>
         <p className="break-words font-body-lg text-body-lg text-on-surface-variant">{HEALTH_PROFILE_COPY.intro}</p>
       </div>
+      <SexChips value={sex} onChange={(next) => void pickSex(next)} />
       <Toggle checked={consent} onChange={setConsent} label={HEALTH_PROFILE_COPY.consent} />
       {off && <p className="break-words font-body-md text-body-md text-on-surface-variant">{HEALTH_PROFILE_COPY.consentNote}</p>}
       <fieldset disabled={off} className="flex min-w-0 flex-col gap-space-md border-0 p-0">
         <legend className="mb-1.5 font-label-lg text-label-lg text-on-surface">{HEALTH_PROFILE_COPY.groupLabel}</legend>
         <div role="group" aria-label={HEALTH_PROFILE_COPY.groupLabel} className="flex flex-wrap gap-2">
-          {CONDITIONS.map((c) => (
+          {conditionChoices(sex).map((c) => (
             <Chip key={c} accent="lavender" selected={conditions.includes(c)} disabled={off} className="min-h-11" onClick={() => pick(c)}>
               {c}
             </Chip>

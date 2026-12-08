@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { cycleInfo, type CycleInput } from '../cycle'
 import { useCycle } from '../hooks/useCycle'
+import { useCycleFeatures } from '../hooks/useCycleFeatures'
 import { useBunnyBus } from './reactionBus'
 import type { BunnyState } from './states'
 
@@ -41,7 +42,10 @@ export function useMinuteClock(): Date {
 export function useAmbientSync(): void {
   const bus = useBunnyBus()
   const now = useMinuteClock()
-  const { input, hasData } = useCycle()
+  const { input, hasData: stored } = useCycle()
+  // Male profiles never get the period-support ambient state; the stored cycle data is kept.
+  const cycleOn = useCycleFeatures()
+  const hasData = stored && cycleOn
   const { lastPeriodStart, cycleLength, periodLength } = input
   useEffect(() => {
     bus.setAmbient(deriveAmbient(now, { hasData, input: { lastPeriodStart, cycleLength, periodLength } }))

@@ -1,4 +1,5 @@
 import type { Accent } from '../components/ui/accents'
+import { pcosAvailable } from './sex'
 
 /** Hub key used by the backend and the wellness hub hooks. */
 export type ConditionId = 'anaemia' | 'diabetes' | 'liver' | 'bp' | 'migraine' | 'pcos' | 'thyroid'
@@ -54,9 +55,10 @@ export const conditionOption = (id: ConditionId): ConditionOption =>
 
 interface ProfileWithConditions {
   conditions?: readonly unknown[] | null
+  sex?: string | null
 }
 
-/** Hub ids the profile chose, deduplicated and in catalogue (alphabetical) order. */
+/** Hub ids the profile chose, deduplicated and in catalogue (alphabetical) order. PCOS is dropped for male profiles. */
 export function chosenConditionIds(profile: ProfileWithConditions | null | undefined): ConditionId[] {
   const list = Array.isArray(profile?.conditions) ? profile.conditions : []
   const found = new Set<ConditionId>()
@@ -64,6 +66,7 @@ export function chosenConditionIds(profile: ProfileWithConditions | null | undef
     const id = conditionIdFor(c)
     if (id) found.add(id)
   }
+  if (!pcosAvailable(profile)) found.delete('pcos')
   return CONDITION_OPTIONS.filter((o) => found.has(o.id)).map((o) => o.id)
 }
 

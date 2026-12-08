@@ -112,6 +112,7 @@ describe('HealthProfile page', () => {
   it('works from the keyboard', async () => {
     const u = userEvent.setup()
     renderPage()
+    await u.keyboard('{Tab>4/}') // four Sex chips
     await u.tab() // consent switch
     expect(screen.getByRole('switch')).toHaveFocus()
     await u.tab()

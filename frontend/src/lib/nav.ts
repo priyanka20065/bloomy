@@ -1,5 +1,6 @@
 import type { Accent } from '../components/ui/accents'
 import { CONDITION_OPTIONS, chosenConditionIds, type ConditionId } from './conditions'
+import { cycleFeaturesEnabled } from './sex'
 
 export interface NavItem {
   to: string
@@ -115,6 +116,7 @@ const CONDITION_MODULES: readonly (ModuleDef & { id: ConditionId })[] = CONDITIO
 
 interface ProfileWithConditions {
   conditions?: readonly unknown[] | null
+  sex?: string | null
 }
 
 /**
@@ -127,7 +129,10 @@ export function healthModulesFor(profile: ProfileWithConditions | null | undefin
     ({ id: _id, ...mod }) => mod,
   )
   const [first, ...rest] = HUBS.health.modules
-  return [first, ...condition, ...rest]
+  // The Period Tracker is a cycle feature, so it is left out for male profiles.
+  if (cycleFeaturesEnabled(profile)) return [first, ...condition, ...rest]
+  // The Fitness subtitle mentions the cycle, so male profiles get a neutral one.
+  return [...condition, ...rest.map((m) => (m.slug === 'fitness' ? { ...m, subtitle: 'Move your way' } : m))]
 }
 
 /** Condition whose hub lives at /health/<slug>, or undefined for every other slug. */
@@ -153,6 +158,7 @@ export function findModule(tab: string, slug: string): ModuleDef | undefined {
 export function headerFor(
   pathname: string,
   chosen?: readonly ConditionId[],
+  cycleEnabled = true,
 ): { title: string; back: boolean; backTo?: string } {
   const [, tab, slug] = pathname.split('/')
   const hubId = conditionHubForPath(pathname)
@@ -166,6 +172,8 @@ export function headerFor(
   if (tab === 'settings' && slug === 'reminders') return { title: 'Reminders', back: true, backTo: '/' }
   if (tab === 'settings' && slug === 'health-profile') return { title: 'Health profile', back: true, backTo: '/' }
   if (tab === 'settings' && slug === 'feedback') return { title: 'Send feedback', back: true, backTo: '/' }
+  // Cycle pages are not found for male profiles, so the title never names the Period Tracker.
+  if (tab === 'health' && slug === 'period-tracker' && !cycleEnabled) return { title: 'Bloomly', back: true }
   if (slug) return { title: findModule(tab, slug)?.title ?? 'Bloomly', back: true }
   const item = NAV_ITEMS.find((n) => n.to === (tab ? `/${tab}` : '/'))
   return { title: item?.title ?? 'Bloomly', back: false }

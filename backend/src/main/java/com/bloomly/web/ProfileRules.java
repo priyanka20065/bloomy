@@ -23,6 +23,7 @@ final class ProfileRules {
     private static final List<String> COUNT_KEYS =
             List.of("bunnyActiveDays", "bunnyWaterGoalDays", "bunnyMealsLogged", "bunnyPeriodDaysLogged");
     private static final List<String> DATE_KEYS = List.of("bunnyLastActiveDay", "bunnyCountedThrough");
+    private static final List<String> SEX_VALUES = List.of("female", "male", "other", "prefer_not");
     private static final Pattern KEY = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{0,59}$");
     private static final Pattern TIME = Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
 
@@ -37,6 +38,10 @@ final class ProfileRules {
             }
         } catch (JsonProcessingException e) {
             bad("Invalid profile");
+        }
+        Object sex = p.get("sex");
+        if (sex != null && !(sex instanceof String s && SEX_VALUES.contains(s))) {
+            bad("sex must be one of female, male, other, prefer_not");
         }
         intRange(p, "age", 10, 120);
         numRange(p, "heightCm", 50, 260);

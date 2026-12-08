@@ -1,9 +1,11 @@
 import { cn } from '../../lib/cn'
+import { cycleFeaturesEnabled } from '../../lib/sex'
 import { todayISO } from '../../lib/dates'
 import {
   ACCESSORIES,
   BACKGROUNDS,
-  CONDITIONS,
+  conditionChoices,
+  conditionsForSex,
   GOALS,
   NOTIFICATION_LABELS,
   OUTFITS,
@@ -15,6 +17,7 @@ import { BunnyPreview } from '../ui/BunnyPreview'
 import { Chip } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { TextInput } from '../ui/TextInput'
+import { SexChips } from './SexChips'
 import { Stepper, TagInput, Toggle, Why } from './controls'
 
 export interface StepProps {
@@ -41,6 +44,10 @@ export function bunnySays(step: number, d: Draft): string {
     default: return 'You did it! Everything is saved. Your sanctuary is ready.'
   }
 }
+
+/** Notification switches offered for a sex; the period switch is left out for male. */
+const notificationKeysFor = (sex: string | undefined) =>
+  NOTIFICATION_KEYS.filter((k) => k !== 'period' || cycleFeaturesEnabled({ sex }))
 
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -91,7 +98,7 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
       return (
         <ul className="flex flex-col gap-3">
           {[
-            ['calendar_month', 'Understand your cycle with gentle estimates'],
+            ...(cycleFeaturesEnabled({ sex: d.sex }) ? [['calendar_month', 'Understand your cycle with gentle estimates']] : []),
             ['water_drop', 'Build small habits like water, meals and sleep'],
             ['favorite', 'Keep everything in one calm, private place'],
           ].map(([icon, text]) => (
@@ -133,6 +140,9 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
             <span className="block font-label-md text-label-md text-on-surface-variant">Your name</span>
             <span className="font-title-md text-title-md text-on-surface">{userName}</span>
           </div>
+          <Field why="Used to show only the features that fit you. Optional.">
+            <SexChips value={d.sex} onChange={(sex) => set({ sex, conditions: conditionsForSex(d.conditions, sex) })} />
+          </Field>
           <Field why="Age helps tailor suggestions. Optional.">
             <TextInput label="Age" inputMode="numeric" value={d.age} error={e.age} onChange={(ev) => set({ age: ev.target.value })} placeholder="e.g. 28" />
           </Field>
@@ -157,7 +167,7 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
             <div>
               <legend className="mb-1.5 font-label-lg text-label-lg text-on-surface">Health conditions</legend>
               <div role="group" aria-label="Health conditions" className="flex flex-wrap gap-2">
-                {CONDITIONS.map((c) => (
+                {conditionChoices(d.sex).map((c) => (
                   <Chip
                     key={c}
                     accent="lavender"
@@ -246,7 +256,7 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
           <p className="font-body-sm text-body-sm text-on-surface-variant">
             Your choices are saved with your profile. You can turn on reminders later from Reminders in the account menu. Bloomly won’t ask your browser for permission now.
           </p>
-          {NOTIFICATION_KEYS.map((k) => (
+          {notificationKeysFor(d.sex).map((k) => (
             <Toggle key={k} checked={n[k]} onChange={(v) => upd({ [k]: v })} label={NOTIFICATION_LABELS[k]} />
           ))}
           <div className="grid grid-cols-2 gap-3">
@@ -282,15 +292,18 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
 }
 
 function Summary({ d }: { d: Draft }) {
-  const on = NOTIFICATION_KEYS.filter((k) => d.notifications[k]).length
+  const keys = notificationKeysFor(d.sex)
+  const on = keys.filter((k) => d.notifications[k]).length
   const rows: [string, string][] = [
     ['Bunny', `${d.bunnyName.trim() || 'Bloom'}${d.bunnyOutfit !== 'none' ? `, ${d.bunnyOutfit}` : ''}`],
     ['Goals', d.goals.join(', ') || 'None yet'],
     ['About you', [d.age && `${d.age} yrs`, d.heightCm && `${d.heightCm} cm`, d.weightKg && `${d.weightKg} kg`].filter(Boolean).join(' · ') || 'Not added'],
     ['Health info', d.consent ? 'Saved with your consent' : 'Not stored'],
-    ['Cycle', d.cycleUnsure || !d.lastPeriodStart ? 'Not added yet' : `Last period ${d.lastPeriodStart}, ~${d.cycleLength}-day cycle (estimate)`],
+    ...(cycleFeaturesEnabled({ sex: d.sex })
+      ? [['Cycle', d.cycleUnsure || !d.lastPeriodStart ? 'Not added yet' : `Last period ${d.lastPeriodStart}, ~${d.cycleLength}-day cycle (estimate)`] as [string, string]]
+      : []),
     ['Routine', `Wake ${d.wakeTime || '-'}, bed ${d.bedTime || '-'}, water ${d.waterGoalMl.toLocaleString()} ml`],
-    ['Reminders', `${on} of ${NOTIFICATION_KEYS.length} on${d.notifications.hidePreviews ? ', previews hidden' : ''}`],
+    ['Reminders', `${on} of ${keys.length} on${d.notifications.hidePreviews ? ', previews hidden' : ''}`],
   ]
   return (
     <div className="flex flex-col gap-4">

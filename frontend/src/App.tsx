@@ -11,6 +11,7 @@ import { NotificationNavigator } from './components/reminders/NotificationNaviga
 import { RouteLoading } from './components/app/RouteLoading'
 import { AppErrorBoundary } from './components/app/ErrorBoundary'
 import { ConditionRoute } from './components/app/ConditionRoute'
+import { CycleRoute } from './components/app/CycleRoute'
 
 // Every page under App_Layout and the onboarding route is code-split.
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })))
@@ -87,7 +88,7 @@ export function App() {
           <Route path="life" element={<Life />} />
           <Route path="buddy" element={<Buddy />} />
           <Route path="buddy/character-customization" element={<CharacterCustomization />} />
-          <Route path="health/period-tracker" element={<PeriodTracker />} />
+          <Route path="health/period-tracker" element={<CycleRoute><PeriodTracker /></CycleRoute>} />
           <Route path="health/pcos-hub" element={<ConditionRoute id="pcos"><PcosHub /></ConditionRoute>} />
           <Route path="health/fatty-liver-hub" element={<ConditionRoute id="liver"><LiverHub /></ConditionRoute>} />
           <Route path="health/thyroid-hub" element={<ConditionRoute id="thyroid"><ConditionHub hubKey="thyroid" /></ConditionRoute>} />
