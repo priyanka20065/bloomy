@@ -69,7 +69,7 @@ public class GeminiClient implements AiClient {
                 return null;
             }
             try {
-                JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", m).body(body).retrieve().body(JsonNode.class);
+                JsonNode res = http.post().uri("/v1beta/models/{m}:generateContent", m).body(forModel(body, m)).retrieve().body(JsonNode.class);
                 String text = extractText(res);
                 if (text != null && !text.isBlank()) return text;
                 log.warn("Gemini model {} returned an empty reply", m);
@@ -85,6 +85,22 @@ public class GeminiClient implements AiClient {
             }
         }
         return null;
+    }
+
+    /**
+     * Gemini 3 models think at length by default: a food scan on gemini-3.5-flash took over 40 s, past the
+     * Netlify proxy limit, against about 3 s with a low thinking level. Other model families get the body unchanged.
+     */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> forModel(Map<String, Object> body, String model) {
+        if (model == null || !model.startsWith("gemini-3")) return body;
+        Map<String, Object> out = new java.util.LinkedHashMap<>(body);
+        Map<String, Object> gc = new java.util.LinkedHashMap<>();
+        Object existing = body.get("generationConfig");
+        if (existing instanceof Map<?, ?> m) gc.putAll((Map<String, Object>) m);
+        gc.put("thinkingConfig", Map.of("thinkingLevel", "low"));
+        out.put("generationConfig", gc);
+        return out;
     }
 
     @Override public boolean enabled() { return true; }

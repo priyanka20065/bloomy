@@ -115,6 +115,18 @@ class GeminiFallbackTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void gemini3ModelsGetLowThinkingOthersUnchanged() {
+        Map<String, Object> body = Map.of("contents", List.of(), "generationConfig", Map.of("temperature", 0.2));
+        Map<String, Object> g3 = GeminiClient.forModel(body, "gemini-3.5-flash");
+        Map<String, Object> gc = (Map<String, Object>) g3.get("generationConfig");
+        assertEquals(0.2, gc.get("temperature"));
+        assertEquals(Map.of("thinkingLevel", "low"), gc.get("thinkingConfig"));
+        assertEquals(body, GeminiClient.forModel(body, "gemini-2.5-flash"));
+        assertEquals(body, GeminiClient.forModel(body, "only"));
+    }
+
+    @Test
     void singleModelStillWorks() {
         // A configured model is tried first; the defaults follow it as a last resort, without duplicates.
         assertEquals(List.of("only", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
