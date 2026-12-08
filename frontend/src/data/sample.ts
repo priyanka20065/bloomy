@@ -42,6 +42,8 @@ export const SAMPLE_LIFESTYLE = {
   score: 92,
   note: 'Low GI breakfast logged • Supplements taken on time.',
   badge: 'Liver & insulin friendly',
+  /** Shown instead of adge for users who did not choose Fatty liver. */
+  neutralBadge: 'Gentle & balanced',
 }
 
 

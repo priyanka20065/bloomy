@@ -1,4 +1,5 @@
 import type { Accent } from '../components/ui/accents'
+import { CONDITION_OPTIONS, chosenConditionIds, type ConditionId } from './conditions'
 
 export interface NavItem {
   to: string
@@ -39,8 +40,6 @@ export const HUBS: Record<HubDef['tab'], HubDef> = {
     description: 'Track your cycle, symptoms, sleep and care routines in one gentle place.',
     modules: [
       { slug: 'period-tracker', title: 'Period Tracker', icon: 'calendar_month', subtitle: 'Cycle & predictions', accent: 'rose', phase: 4 },
-      { slug: 'pcos-hub', title: 'PCOS Hub', icon: 'hub', subtitle: 'Symptoms & lifestyle', accent: 'lavender', phase: 4 },
-      { slug: 'fatty-liver-hub', title: 'Fatty Liver Hub', icon: 'vital_signs', subtitle: 'Liver-friendly habits', accent: 'sage', phase: 4 },
       { slug: 'mood', title: 'Mood & Journal', icon: 'mood', subtitle: 'Feelings & reflections', accent: 'lavender', phase: 6 },
       { slug: 'sleep', title: 'Sleep', icon: 'bedtime', subtitle: 'Rest & rhythm', accent: 'mist', phase: 6 },
       { slug: 'fitness', title: 'Fitness', icon: 'fitness_center', subtitle: 'Move with your cycle', accent: 'peach', phase: 6 },
@@ -87,6 +86,62 @@ export const HUBS: Record<HubDef['tab'], HubDef> = {
   },
 }
 
+/**
+ * Conditions that have a hub page and route. A condition missing here has no module, no route
+ * and no header title even when a profile chose it.
+ */
+export const CONDITION_HUBS_AVAILABLE: ReadonlySet<ConditionId> = new Set<ConditionId>(['pcos', 'liver', 'thyroid', 'diabetes', 'anaemia', 'bp', 'migraine'])
+
+const CONDITION_SUBTITLES: Record<ConditionId, string> = {
+  anaemia: 'Energy & iron-rich habits',
+  diabetes: 'Daily habits & readings',
+  liver: 'Liver-friendly habits',
+  bp: 'Daily habits & readings',
+  migraine: 'Triggers & headache days',
+  pcos: 'Symptoms & lifestyle',
+  thyroid: 'Energy, mood & routines',
+}
+
+/** Health module for one condition, in catalogue order. */
+const CONDITION_MODULES: readonly (ModuleDef & { id: ConditionId })[] = CONDITION_OPTIONS.map((o) => ({
+  id: o.id,
+  slug: o.slug,
+  title: o.title,
+  icon: o.icon,
+  subtitle: CONDITION_SUBTITLES[o.id],
+  accent: o.accent,
+  phase: 4,
+}))
+
+interface ProfileWithConditions {
+  conditions?: readonly unknown[] | null
+}
+
+/**
+ * Health modules for a profile: the static modules plus one module per chosen condition that has a
+ * hub page (`CONDITION_HUBS_AVAILABLE`), in catalogue order, right after the Period Tracker.
+ */
+export function healthModulesFor(profile: ProfileWithConditions | null | undefined): ModuleDef[] {
+  const chosen = new Set(chosenConditionIds(profile))
+  const condition = CONDITION_MODULES.filter((m) => chosen.has(m.id) && CONDITION_HUBS_AVAILABLE.has(m.id)).map(
+    ({ id: _id, ...mod }) => mod,
+  )
+  const [first, ...rest] = HUBS.health.modules
+  return [first, ...condition, ...rest]
+}
+
+/** Condition whose hub lives at /health/<slug>, or undefined for every other slug. */
+export function conditionForSlug(slug: string | undefined): ConditionId | undefined {
+  return CONDITION_OPTIONS.find((o) => o.slug === slug)?.id
+}
+
+/** Condition hub id for a /health/<slug> pathname, or undefined when the path is not a condition hub. */
+export function conditionHubForPath(pathname: string): ConditionId | undefined {
+  const [, tab, slug] = pathname.split('/')
+  return tab === 'health' ? conditionForSlug(slug) : undefined
+}
+
+/** Static modules only; condition hub modules come from `healthModulesFor`. */
 export function findModule(tab: string, slug: string): ModuleDef | undefined {
   return HUBS[tab as HubDef['tab']]?.modules.find((m) => m.slug === slug)
 }
@@ -95,9 +150,21 @@ export function findModule(tab: string, slug: string): ModuleDef | undefined {
  * Title + whether to show a back button for the header, derived from the path. `backTo` is the back
  * target when it is not the path's first segment: /settings has no page, so Reminders goes back Home.
  */
-export function headerFor(pathname: string): { title: string; back: boolean; backTo?: string } {
+export function headerFor(
+  pathname: string,
+  chosen?: readonly ConditionId[],
+): { title: string; back: boolean; backTo?: string } {
   const [, tab, slug] = pathname.split('/')
+  const hubId = conditionHubForPath(pathname)
+  if (hubId) {
+    // A condition hub the user did not choose (or that has no page yet) is not found, so the header
+    // and document title are the generic NotFound ones and never name the condition.
+    const visible = CONDITION_HUBS_AVAILABLE.has(hubId) && (chosen === undefined || chosen.includes(hubId))
+    const mod = CONDITION_MODULES.find((m) => m.id === hubId)
+    return { title: visible && mod ? mod.title : 'Bloomly', back: true }
+  }
   if (tab === 'settings' && slug === 'reminders') return { title: 'Reminders', back: true, backTo: '/' }
+  if (tab === 'settings' && slug === 'health-profile') return { title: 'Health profile', back: true, backTo: '/' }
   if (tab === 'settings' && slug === 'feedback') return { title: 'Send feedback', back: true, backTo: '/' }
   if (slug) return { title: findModule(tab, slug)?.title ?? 'Bloomly', back: true }
   const item = NAV_ITEMS.find((n) => n.to === (tab ? `/${tab}` : '/'))

@@ -50,8 +50,8 @@ final class RecordRules {
 
     static final Set<String> LAB_TESTS = Set.of("alt", "ast", "ggt", "alp", "bilirubin", "albumin", "platelets",
             "triglycerides", "hba1c", "fasting_glucose", "fibroscan_cap", "fibroscan_kpa");
-    static final Set<String> HUBS = Set.of("pcos", "liver");
-    static final Set<String> APPT_HUBS = Set.of("pcos", "liver", "general");
+    static final Set<String> HUBS = Set.of("pcos", "liver", "thyroid", "diabetes", "anaemia", "bp", "migraine");
+    static final Set<String> APPT_HUBS = Set.of("pcos", "liver", "thyroid", "diabetes", "anaemia", "bp", "migraine", "general");
     private static final Pattern ID = Pattern.compile("^[a-z][a-z0-9_]{0,39}$");
     static final Pattern HHMM = Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
 
@@ -78,6 +78,7 @@ final class RecordRules {
             num(nm, "alcoholUnits", 0, 50, false);
         }
         str(d, "notes", 2000, false, "wellness_log");
+        ConditionHubRules.check(d);
     }
 
     private static void weightLog(LocalDate date, Map<String, Object> d) {
@@ -96,7 +97,7 @@ final class RecordRules {
 
     private static void healthNote(LocalDate date, Map<String, Object> d) {
         if (date == null) bad("health_note needs a date");
-        if (!(d.get("hub") instanceof String h) || !HUBS.contains(h)) bad("health_note hub must be pcos or liver");
+        if (!(d.get("hub") instanceof String h) || !HUBS.contains(h)) bad("health_note hub must be one of " + new java.util.TreeSet<>(HUBS));
         str(d, "title", 120, true, "health_note");
         str(d, "body", 5000, true, "health_note");
     }
@@ -109,7 +110,7 @@ final class RecordRules {
         str(d, "place", 200, false, "appointment");
         str(d, "reason", 500, false, "appointment");
         Object hub = d.get("hub");
-        if (hub != null && !(hub instanceof String h && APPT_HUBS.contains(h))) bad("appointment hub must be pcos, liver or general");
+        if (hub != null && !(hub instanceof String h && APPT_HUBS.contains(h))) bad("appointment hub must be one of " + new java.util.TreeSet<>(APPT_HUBS));
         if (d.get("done") != null && !(d.get("done") instanceof Boolean)) bad("appointment done must be true or false");
         LifeRules.appointmentExtras(d);
     }

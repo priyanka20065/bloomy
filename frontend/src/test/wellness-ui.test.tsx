@@ -381,8 +381,21 @@ describe('Fatty liver hub', () => {
 })
 
 describe('Health page PCOS card', () => {
+  const PCOS_PROFILE = { conditions: ['PCOS', 'Fatty liver'] }
+  beforeEach(() => signIn(PCOS_PROFILE))
+
+  it('shows no PCOS card, link or copy to a user who did not choose PCOS', async () => {
+    signIn({ conditions: ['Thyroid'] })
+    fakeApi({ profile: { conditions: ['Thyroid'] } })
+    mount(<Health />)
+    await screen.findByRole('region', { name: 'Modules' })
+    expect(screen.queryByRole('region', { name: 'PCOS and hormonal harmony' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Open PCOS Hub/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/PCOS/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Fatty Liver Hub/ })).not.toBeInTheDocument()
+  })
   it('shows a friendly prompt linking to the hub when nothing is logged', async () => {
-    fakeApi()
+    fakeApi({ profile: PCOS_PROFILE })
     mount(<Health />)
     expect(await screen.findByText(/A quick check-in in the PCOS Hub starts your weekly picture/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Open PCOS Hub/ })).toHaveAttribute('href', '/health/pcos-hub')
@@ -391,6 +404,7 @@ describe('Health page PCOS card', () => {
 
   it('shows real numbers from the check-ins and period records', async () => {
     fakeApi({
+      profile: PCOS_PROFILE,
       seed: [
         { type: 'wellness_log', date: TODAY, data: { energy: 4, exerciseMin: 40 } },
         { type: 'period', date: rel(-60), data: { start: rel(-60) } },
@@ -406,7 +420,7 @@ describe('Health page PCOS card', () => {
   })
 
   it('falls back to the prompt when the backend is down', async () => {
-    fakeApi({ down: true })
+    fakeApi({ down: true, profile: PCOS_PROFILE })
     mount(<Health />)
     expect(await screen.findByText(/A quick check-in in the PCOS Hub/)).toBeInTheDocument()
   })

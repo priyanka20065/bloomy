@@ -51,9 +51,9 @@ function fakeApi(opts: { seed?: Seed[] } = {}) {
   vi.stubGlobal('fetch', fn)
   return { calls, store }
 }
-function mount(ui: ReactElement) {
+function mount(ui: ReactElement, conditions: string[] = ['PCOS', 'Fatty liver']) {
   localStorage.setItem('bloomly.token', 't')
-  localStorage.setItem('bloomly.user', JSON.stringify({ id: '1', email: 'e@b.co', name: 'Elena Rose', profile: { onboardingCompleted: true } }))
+  localStorage.setItem('bloomly.user', JSON.stringify({ id: '1', email: 'e@b.co', name: 'Elena Rose', profile: { onboardingCompleted: true, conditions } }))
   const bus = createReactionBus()
   render(
     <MemoryRouter>
@@ -110,6 +110,16 @@ describe('Phase 6 daily metrics in Health, Liver and PCOS', () => {
     fakeApi()
     mount(<Health />)
     expect(await screen.findByText(/Nothing logged yet/)).toBeInTheDocument()
+  })
+
+  it('Health shows no PCOS card or hub link for a user who did not choose PCOS', async () => {
+    fakeApi()
+    mount(<Health />, ['Thyroid'])
+    await screen.findByLabelText('Cycle ribbon').catch(() => undefined)
+    await screen.findByRole('region', { name: 'Modules' })
+    expect(screen.queryByLabelText('PCOS and hormonal harmony')).toBeNull()
+    expect(screen.queryByText('Open PCOS Hub')).toBeNull()
+    expect(screen.queryByText(/PCOS/)).toBeNull()
   })
 
   it('Health Harmony card is not empty when there is only a sleep_log', async () => {

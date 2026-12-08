@@ -16,6 +16,7 @@ import {
 import { addDays } from '../lib/dates'
 import { useCycle } from '../lib/hooks/useCycle'
 import { useDailyDoc } from '../lib/hooks/useDailyDoc'
+import { useChosenConditions } from '../lib/hooks/useChosenConditions'
 import { usePcosSnapshot } from '../lib/hooks/usePcosSnapshot'
 import { fmtAvg } from '../components/wellness/TrendCards'
 import {
@@ -328,6 +329,8 @@ function HarmonyCard() {
   const { input, info, hasData } = useCycle()
   const doc = useDailyDoc<SymptomDoc>('symptom', EMPTY_SYMPTOMS)
   const tip = PHASE_TIP[info.phase]
+  // The PCOS card and its 'Open PCOS Hub' link are only for users who chose PCOS.
+  const pcosChosen = useChosenConditions().includes('pcos')
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-2">
@@ -336,7 +339,7 @@ function HarmonyCard() {
           {hasData && <Ribbon input={input} hasLogToday={doc.data.selected.length > 0} />}
           <Symptoms doc={doc} />
         </div>
-        <HarmonyCard />
+        {pcosChosen && <HarmonyCard />}
         <div className="flex flex-col gap-space-lg">
           <Card className="flex flex-col gap-space-md overflow-hidden !rounded-xl !bg-gradient-to-br from-primary-fixed/40 via-surface-container-lowest to-surface-container-lowest !p-space-lg">
             <div className="flex items-start gap-3.5">

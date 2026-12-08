@@ -1,6 +1,7 @@
-﻿import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { APPT_KINDS, APPT_LIMITS, REMIND_OPTIONS, buildAppointment, type Appointment, type AppointmentFull } from '../../lib/appointments'
 import { todayISO } from '../../lib/dates'
+import { useChosenConditions } from '../../lib/hooks/useChosenConditions'
 import { Icon } from '../ui/Icon'
 import { PillButton } from '../ui/PillButton'
 import { TextInput } from '../ui/TextInput'
@@ -11,6 +12,8 @@ const HUB_OPTIONS = [
   { id: 'pcos', label: 'PCOS hub' },
   { id: 'liver', label: 'Fatty liver hub' },
 ]
+/** Hub option ids that need the matching condition to be chosen; general is always offered. */
+const CONDITION_HUB_OPTIONS: readonly string[] = ['pcos', 'liver']
 const FIELD = 'w-full rounded-2xl border border-hairline bg-surface-container-lowest px-4 font-body-lg text-body-lg text-on-surface focus:border-primary-container focus:shadow-ring focus:outline-none'
 
 function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
@@ -49,6 +52,11 @@ export function AppointmentForm({ appt, onClose, onAdd, onUpdate }: Props) {
   const [draft, setDraft] = useState('')
   const [remind, setRemind] = useState(appt?.remindBefore != null ? String(appt.remindBefore) : '')
   const [hub, setHub] = useState(appt?.hub ?? 'general')
+  const chosen = useChosenConditions()
+  // Only chosen conditions are offered; an existing appointment keeps its own hub option so editing never changes it silently.
+  const hubOptions = HUB_OPTIONS.filter(
+    (h) => !CONDITION_HUB_OPTIONS.includes(h.id) || (chosen as readonly string[]).includes(h.id) || h.id === appt?.hub,
+  )
   const [notes, setNotes] = useState(appt?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -214,7 +222,7 @@ export function AppointmentForm({ appt, onClose, onAdd, onUpdate }: Props) {
           </Field>
           <Field label="Show in" htmlFor={id('hub')}>
             <select id={id('hub')} className={`${FIELD} h-[52px]`} value={hub} onChange={(e) => setHub(e.target.value as typeof hub)}>
-              {HUB_OPTIONS.map((h) => (
+              {hubOptions.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.label}
                 </option>

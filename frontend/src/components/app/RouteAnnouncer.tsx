@@ -6,18 +6,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { headerFor } from '../../lib/nav'
+import type { ConditionId } from '../../lib/conditions'
+import { useChosenConditions } from '../../lib/hooks/useChosenConditions'
 
 const APP_NAME = 'Bloomly'
 const MAX_FOCUS_RETRIES = 5
 
 /** Route_Title for a path, from the header config; unknown routes fall back to "Bloomly". */
-export function routeTitleFor(pathname: string): string {
-  return headerFor(pathname).title || APP_NAME
+export function routeTitleFor(pathname: string, chosen?: readonly ConditionId[]): string {
+  return headerFor(pathname, chosen).title || APP_NAME
 }
 
 /** "<Route_Title> – Bloomly", or plain "Bloomly" for Home and unknown routes. */
-export function documentTitleFor(pathname: string): string {
-  const title = routeTitleFor(pathname)
+export function documentTitleFor(pathname: string, chosen?: readonly ConditionId[]): string {
+  const title = routeTitleFor(pathname, chosen)
   return title === APP_NAME || pathname === '/' ? APP_NAME : `${title} \u2013 ${APP_NAME}`
 }
 
@@ -31,16 +33,23 @@ function focusTarget(): HTMLElement | null {
 
 export function RouteAnnouncer() {
   const { pathname } = useLocation()
+  const chosen = useChosenConditions()
+  const chosenRef = useRef(chosen)
+  chosenRef.current = chosen
   const first = useRef(true)
   const [message, setMessage] = useState('')
 
+  // The title also follows the chosen conditions, so a hub the user did not choose never shows its name.
   useEffect(() => {
-    document.title = documentTitleFor(pathname)
+    document.title = documentTitleFor(pathname, chosen)
+  }, [pathname, chosen])
+
+  useEffect(() => {
     if (first.current) {
       first.current = false
       return
     }
-    setMessage(routeTitleFor(pathname))
+    setMessage(routeTitleFor(pathname, chosenRef.current))
 
     let frame = 0
     let tries = 0

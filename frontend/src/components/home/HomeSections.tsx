@@ -13,6 +13,7 @@ import { useTodayRecords } from '../../lib/hooks/useTodayRecords'
 import { useProfile } from '../../lib/auth'
 import { heroReminder } from '../../lib/profile'
 import { CHECKLIST_ITEMS, PHASE_TIP, SAMPLE_LIFESTYLE } from '../../data/sample'
+import { useChosenConditions } from '../../lib/hooks/useChosenConditions'
 import { parseMeal, sumMacros, targetsFor } from '../../lib/nutrition'
 
 export interface WaterState {
@@ -192,6 +193,8 @@ export function HydrationCard({ water }: { water: WaterState }) {
 }
 
 export function LifestyleCard() {
+  // The liver-specific badge is only for users who chose Fatty liver.
+  const liver = useChosenConditions().includes('liver')
   return (
     <div className="flex flex-col justify-between rounded-3xl bg-surface-container-lowest p-4 shadow-glow">
       <div className="flex items-start justify-between">
@@ -207,7 +210,7 @@ export function LifestyleCard() {
       </div>
       <div className="flex items-center gap-1.5 rounded-xl bg-surface-container-low px-2.5 py-1.5">
         <Icon name="verified" className="text-[16px] text-tertiary" />
-        <span className="truncate font-label-sm text-label-sm font-semibold text-tertiary">{SAMPLE_LIFESTYLE.badge}</span>
+        <span className="truncate font-label-sm text-label-sm font-semibold text-tertiary">{liver ? SAMPLE_LIFESTYLE.badge : SAMPLE_LIFESTYLE.neutralBadge}</span>
       </div>
     </div>
   )

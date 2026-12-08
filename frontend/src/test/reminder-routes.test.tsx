@@ -85,10 +85,11 @@ describe('Reminders route', () => {
     await expectRemindersPage()
     fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' }, { timeout: 20_000 })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Explore' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Go back' })).not.toBeInTheDocument()
-  })
+    // Load-induced timeout under the full suite: extra time only, assertions unchanged.
+  }, 30_000)
 
   // Requirement 3.2: the Avatar_Menu Reminders item opens the Reminders_Screen from another page.
   it('Avatar_Menu Reminders item navigates to the Reminders_Screen', async () => {

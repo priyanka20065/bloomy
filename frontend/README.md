@@ -438,3 +438,12 @@ The `vitest` arguments are path substrings, so the second line runs every file l
 ## Send feedback
 
 Signed-in users open the account menu and choose **Send feedback** to reach `/settings/feedback` (`src/pages/Feedback.tsx`, lazy-loaded). The form has an optional 1-5 star rating and a message of up to 2000 characters with a live remaining count. It posts to `POST /api/feedback` through `src/lib/api.ts`, keeps the text and shows a quiet error if sending fails, and shows "Thank you. Your feedback was sent." on success. Nothing is queued offline. Tests: `src/test/feedback-page.test.tsx`.
+
+## Condition hubs
+Condition hubs are private. A hub appears (Health modules, related links, search and suggestions) only for a user who chose that condition in onboarding or later in **Health profile**. The condition list (`src/lib/conditions.ts`, `CONDITION_OPTIONS`) is shown alphabetically so no condition stands out: Anaemia, Diabetes, Fatty liver, High blood pressure, Migraine, PCOS, Thyroid, followed by None and Other.
+
+- **The 7 hubs:** PCOS (`/health/pcos-hub`), Fatty liver (`/health/fatty-liver-hub`), and the config-driven Thyroid, Diabetes, Anaemia, High blood pressure and Migraine hubs (`src/pages/ConditionHub.tsx`, copy and fields in `src/lib/conditionHubs.ts`, slugs `thyroid-hub`, `diabetes-hub`, `anaemia-hub`, `blood-pressure-hub`, `migraine-hub`). Each has a daily check-in, weekly and monthly views, notes, appointments and gentle learning cards.
+- **Health profile screen:** `/settings/health-profile` (`src/pages/HealthProfile.tsx`, opened from the account menu after Reminders). Changes show immediately. Data logged in a removed hub stays on the server and returns if the condition is chosen again.
+- **Unchosen hub URLs:** visiting a hub URL for a condition the user did not choose renders the normal NotFound page, with no condition name in the page or the document title. Related links to an unchosen hub fall back to `/health`.
+- **Readings:** hand-entered readings (glucose, blood pressure, headache level) are shown exactly as entered, with no interpretation, target or advice.
+- Tests: `conditions.test.ts`, `conditions.property.test.ts`, `condition-hubs.test.tsx`, `health-profile.test.tsx`.

@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import type { PropsWithChildren } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../lib/auth'
 import {
   MEDICAL_HISTORY_LOAD_ERROR,
   RELATED_HISTORY_LOAD_ERRORS,
@@ -116,6 +118,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe('useMedicalHistory independent loading', () => {
@@ -382,7 +385,16 @@ describe('useMedicalHistory independent loading', () => {
       Promise.resolve(jsonResponse(rows[requestType(input)])),
     )
 
-    const view = renderHook(() => useMedicalHistory())
+    // Hub routes are exposed only for conditions the signed-in user chose.
+    localStorage.setItem('bloomly.token', 'history-loading-token')
+    localStorage.setItem('bloomly.user', JSON.stringify({
+      id: 'user-1',
+      email: 'history@example.com',
+      name: 'History User',
+      profile: { onboardingCompleted: true, conditions: ['PCOS', 'Fatty liver'] },
+    }))
+    const wrapper = ({ children }: PropsWithChildren) => <AuthProvider>{children}</AuthProvider>
+    const view = renderHook(() => useMedicalHistory(), { wrapper })
     await waitUntilSettled(view.result)
 
     expect(view.result.current.error).toBeNull()

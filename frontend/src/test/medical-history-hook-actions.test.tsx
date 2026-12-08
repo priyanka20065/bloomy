@@ -537,7 +537,7 @@ describe('useMedicalHistory actions', () => {
         }),
       ],
     })
-    const view = mountHook()
+    const view = mountHook({ conditions: ['PCOS', 'Fatty liver'] })
     await waitUntilLoaded(view.result)
 
     expect(view.result.current.related.labs.map(({ recordId, to }) => ({ recordId, to })))
@@ -565,6 +565,25 @@ describe('useMedicalHistory actions', () => {
     expect(api.store).toEqual([])
     expect(api.calls.map((call) => call.method)).toEqual(['GET', 'GET', 'GET', 'GET'])
     expect(view.react).not.toHaveBeenCalled()
+  })
+
+  it('falls back to /health for related links into condition hubs the user did not choose', async () => {
+    fakeApi([], {
+      lab_result: [relatedRow('lab-nav', 'lab_result', '2020-01-01', { test: 'alt', value: 42, unit: 'U/L' })],
+      health_note: [
+        relatedRow('pcos-note-nav', 'health_note', '2020-01-03', { hub: 'pcos', title: 'Existing PCOS note', body: 'Read only body' }),
+        relatedRow('liver-note-nav', 'health_note', '2020-01-04', { hub: 'liver', title: 'Existing liver note', body: 'Read only body' }),
+      ],
+    })
+    const view = mountHook({ conditions: ['PCOS'] })
+    await waitUntilLoaded(view.result)
+    const to = (links: readonly { recordId: string; to: string }[]) => links.map(({ recordId, to: href }) => ({ recordId, to: href }))
+    // PCOS was chosen, so its hub link stays; the Fatty liver hub was not, so those links fall back to /health.
+    expect(to(view.result.current.related.labs)).toEqual([{ recordId: 'lab-nav', to: '/health' }])
+    expect(to(view.result.current.related.notes)).toEqual([
+      { recordId: 'liver-note-nav', to: '/health' },
+      { recordId: 'pcos-note-nav', to: '/health/pcos-hub' },
+    ])
   })
 
   it('imports profile entries sequentially with exact mappings, idempotency, and no profile mutation or reaction', async () => {

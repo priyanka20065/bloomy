@@ -17,7 +17,15 @@ import { addDays, parseISO, toISO, todayISO } from '../lib/dates'
 
 const TODAY = todayISO()
 const rel = (n: number) => toISO(addDays(parseISO(TODAY), n))
-const user: User = { id: 'u1', email: 'a@b.c', name: 'Ana Rose', profile: { onboardingCompleted: true } }
+const CHOSEN_USER: User = {
+  id: 'u1',
+  email: 'a@b.c',
+  name: 'Ana Rose',
+  profile: { onboardingCompleted: true, conditions: ['PCOS', 'Fatty liver'] },
+}
+/** A user who chose no condition: no condition hub tiles, cards or routes. */
+const NO_CONDITION_USER: User = { ...CHOSEN_USER, profile: { onboardingCompleted: true, conditions: [] } }
+let user: User = CHOSEN_USER
 
 interface Rec { id: string; type: string; clientId: string | null; date: string | null; data: Record<string, unknown>; createdAt: string; updatedAt: string }
 interface Call { method: string; url: string }
@@ -73,6 +81,7 @@ const hrefs = (region: HTMLElement) => within(region).getAllByRole('link').map((
 const PLACEHOLDER = 'This space is blooming soon'
 
 afterEach(() => {
+  user = CHOSEN_USER
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -83,8 +92,9 @@ describe('Phase 8 hub tiles', () => {
     renderAt('/health')
     expect(hrefs(await screen.findByRole('region', { name: 'Modules' }))).toEqual([
       '/health/period-tracker',
-      '/health/pcos-hub',
+      // Condition modules follow the alphabetical catalogue: Fatty liver before PCOS.
       '/health/fatty-liver-hub',
+      '/health/pcos-hub',
       '/health/mood',
       '/health/sleep',
       '/health/fitness',
@@ -103,6 +113,33 @@ describe('Phase 8 hub tiles', () => {
       '/life/private-vault',
       '/life/appointments',
     ])
+  })
+})
+
+describe('Condition hubs stay private', () => {
+  it('Health lists no condition tile for a user who chose none', async () => {
+    user = NO_CONDITION_USER
+    fakeApi()
+    renderAt('/health')
+    expect(hrefs(await screen.findByRole('region', { name: 'Modules' }))).toEqual([
+      '/health/period-tracker',
+      '/health/mood',
+      '/health/sleep',
+      '/health/fitness',
+      '/health/medical-history',
+      '/health/medicines',
+    ])
+    expect(screen.queryByText('Open PCOS Hub')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Fatty Liver/i)).not.toBeInTheDocument()
+  })
+
+  it.each(['/health/pcos-hub', '/health/fatty-liver-hub'])('%s is NotFound for a user who did not choose it', async (route) => {
+    user = NO_CONDITION_USER
+    fakeApi()
+    renderAt(route)
+    expect(await screen.findByRole('heading', { level: 1, name: 'We could not find that page' })).toBeInTheDocument()
+    expect(screen.queryByText(/PCOS|Fatty Liver/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(document.title).toBe('Bloomly'))
   })
 })
 

@@ -15,8 +15,10 @@ import { BunnyBusProvider, createReactionBus } from '../lib/bunny/reactionBus'
 import { RELATED_HEALTH_ROUTES } from '../lib/medicalHistory'
 import type { RecordView } from '../lib/records'
 
-const profile = { onboardingCompleted: true }
+const profile = { onboardingCompleted: true, conditions: ['PCOS', 'Fatty liver'] }
 const user: User = { id: 'u1', email: 'a@b.c', name: 'Ana', profile }
+/** The user /api/me returns; follows the user last rendered so a refresh cannot swap the profile. */
+let meUser: User = user
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
 const view = <T,>(id: string, type: string, date: string, data: T): RecordView<T> => ({
@@ -72,7 +74,7 @@ const requestMethod = (input: RequestInfo | URL, init?: RequestInit): string =>
 /** Read-only fake: `/api/me` returns the user; record lists return seeded rows by type. */
 const fetchSpy = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
   const url = new URL(requestUrl(input), 'http://localhost')
-  if (url.pathname.startsWith('/api/me')) return json(user)
+  if (url.pathname.startsWith('/api/me')) return json(meUser)
   const match = /^\/api\/records\/([a-z_]+)$/.exec(url.pathname)
   return json(match ? SEEDED[match[1]] ?? [] : [])
 })
@@ -82,9 +84,10 @@ function LocationProbe() {
   return <div data-testid="location-probe">{location.pathname + location.search + location.hash}</div>
 }
 
-function renderAt(route: string) {
+function renderAt(route: string, who: User = user) {
+  meUser = who
   localStorage.setItem(TOKEN_KEY, 'test-token')
-  localStorage.setItem(USER_KEY, JSON.stringify(user))
+  localStorage.setItem(USER_KEY, JSON.stringify(who))
   render(
     <MemoryRouter initialEntries={[{ pathname: '/splash', state: { from: route } }]}>
       <AuthProvider>
@@ -205,5 +208,19 @@ describe('Phase 8 Medical History related-record links', () => {
       const sent = decodeURIComponent(call.url) + call.body
       for (const identifier of SEEDED_IDENTIFIERS) expect(sent).not.toContain(identifier)
     }
+  })
+
+  it('links to hubs the user did not choose fall back to /health and the hubs are not found', async () => {
+    renderAt('/health/medical-history', { ...user, profile: { onboardingCompleted: true, conditions: [] } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Medical History' })).toBeInTheDocument()
+    await screen.findByRole('link', { name: /^General wellbeing note, / }, OPTS)
+
+    for (const name of [/^ALT lab result, /, /^PCOS visit questions, /, /^Liver diet questions, /, /^General wellbeing note, /]) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', RELATED_HEALTH_ROUTES.healthNotesFallback)
+    }
+    expect(screen.getByRole('link', { name: LINK_NAMES.appointment })).toHaveAttribute('href', RELATED_HEALTH_ROUTES.appointments)
+    expect(document.body.innerHTML).not.toContain('/health/pcos-hub')
+    expect(document.body.innerHTML).not.toContain('/health/fatty-liver-hub')
   })
 })

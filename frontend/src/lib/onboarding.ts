@@ -1,4 +1,5 @@
 import { validateBunnyName } from './bunny/name'
+import { CONDITION_OPTIONS } from './conditions'
 import { parseISO, todayISO } from './dates'
 import {
   DEFAULT_BUNNY_NAME,
@@ -26,7 +27,7 @@ export const GOALS = [
   'Medicine routine',
   'Stay organised',
 ]
-export const CONDITIONS = ['PCOS', 'Fatty liver', 'Thyroid', 'Diabetes', 'Anaemia', 'None', 'Other']
+export const CONDITIONS = [...CONDITION_OPTIONS.map((o) => o.label), 'None', 'Other']
 export const OUTFITS = ['none', 'bow', 'flower crown', 'hoodie']
 export const ACCESSORIES = ['none', 'glasses', 'scarf', 'heart badge']
 export const BACKGROUNDS = ['garden', 'clouds', 'night sky', 'blossom']

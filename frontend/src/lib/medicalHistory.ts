@@ -1,4 +1,5 @@
 import type { AppointmentFull } from './appointments'
+import type { ConditionId } from './conditions'
 import { compareLocalDays, localDay, parseLocalDate } from './careTime'
 import type { RecordView } from './records'
 import { labTest, type LabData } from './wellness'
@@ -114,6 +115,21 @@ export const RELATED_HEALTH_ROUTES = {
 } as const
 
 export type RelatedHealthRoute = (typeof RELATED_HEALTH_ROUTES)[keyof typeof RELATED_HEALTH_ROUTES]
+
+/**
+ * Condition hub route to the condition whose hub it opens. Links to a hub the user did not choose
+ * fall back to `RELATED_HEALTH_ROUTES.healthNotesFallback` (/health) so no hub is exposed.
+ */
+const HUB_ROUTE_CONDITION: Readonly<Record<string, ConditionId>> = {
+  [RELATED_HEALTH_ROUTES.pcosNotes]: 'pcos',
+  [RELATED_HEALTH_ROUTES.liverNotes]: 'liver',
+}
+
+/** The route a related link may open for a profile that chose `chosen`: hub routes need their condition. */
+export function relatedRouteFor(route: RelatedHealthRoute, chosen: readonly ConditionId[]): RelatedHealthRoute {
+  const condition = HUB_ROUTE_CONDITION[route]
+  return condition && !chosen.includes(condition) ? RELATED_HEALTH_ROUTES.healthNotesFallback : route
+}
 
 /** A display-only reference. It intentionally contains no source payload or write operation. */
 export interface RelatedHealthLink {

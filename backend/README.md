@@ -469,3 +469,17 @@ New test classes: `SyncLimitTest`, `DeletedUserTokenTest`, `SecurityHardeningTes
 ```sql
 select created_at, rating, message from feedback order by created_at desc;
 ```
+
+## Condition hubs
+Condition hubs are private to users who chose the condition; the server only validates records and does not decide who sees a hub. Rules live in `RecordRules.java` and `ConditionHubRules.java`.
+
+- **Hub keys:** `pcos`, `liver` (unchanged) plus `thyroid`, `diabetes`, `anaemia`, `bp`, `migraine`. `health_note.hub` accepts these seven keys. `appointment.hub` accepts them plus `general`.
+- **`wellness_log` hub field:** `data.hub` is optional. A check-in with no hub, or with `pcos` or `liver`, is validated exactly as before. A check-in for a new hub may only hold `hub, energy, sleepHours, sleepQuality, exerciseMin, steps, mood, nutrition, notes, acne, hairFall, skin, bloating, symptoms` and the reading fields below. Any other field is a 400.
+- **Per-hub symptom ids:** `symptoms` is a list of at most 20 distinct ids from the hub's fixed set.
+  - `thyroid`: fatigue, cold_sensitivity, heat_sensitivity, hair_thinning, dry_skin, weight_change, palpitations, constipation, brain_fog, low_mood
+  - `diabetes`: thirst, frequent_urination, fatigue, blurred_vision, hunger, numbness_tingling, slow_healing, dizziness
+  - `anaemia`: fatigue, dizziness, pale_skin, shortness_of_breath, cold_hands_feet, headache, brittle_nails, fast_heartbeat
+  - `bp`: headache, dizziness, blurred_vision, chest_discomfort, shortness_of_breath, nosebleed, fatigue, palpitations
+  - `migraine`: aura, nausea, light_sensitivity, sound_sensitivity, neck_tension, dizziness, fatigue, visual_disturbance
+- **Reading ranges (hand-entered, stored as entered, never interpreted):** `glucose_mg_dl` 20-600, `systolic` 60-260 (whole), `diastolic` 30-160 (whole), `headache_level` 0-10 (whole). They are range-checked wherever present on a new-hub check-in.
+- Tests: `ConditionHubRulesTest`.

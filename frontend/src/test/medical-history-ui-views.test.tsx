@@ -221,6 +221,9 @@ const CURRENT: HistoryQuery = { text: '', kind: null, status: null, archived: fa
 const ALL: HistoryQuery = { ...CURRENT, archived: null }
 const OWNER_ROUTES = [...new Set(Object.values(RELATED_HEALTH_ROUTES))]
 
+/** Profile of a user who chose both condition hubs the related links can open. */
+const HUB_CONDITIONS = { conditions: ['PCOS', 'Fatty liver'] }
+
 function renderPage(profile: Record<string, unknown> = {}) {
   localStorage.setItem(TOKEN_KEY, 'history-views-token')
   localStorage.setItem(USER_KEY, JSON.stringify({
@@ -525,10 +528,25 @@ describe('Medical History views, import, and related links', () => {
   }, UI_TEST_TIMEOUT_MS)
 
   /** Validates: Requirements 8.11, 8.18, 8.19, 8.20, 8.22 */
+  it('sends related links to /health instead of a condition hub the user did not choose', async () => {
+    fakeApi({ history: HISTORY.slice(0, 2), related: RELATED })
+    renderPage({ conditions: [] })
+
+    await waitFor(() => expect(relatedLinks('labs')).toHaveLength(1))
+    await waitFor(() => expect(relatedLinks('notes').length).toBeGreaterThan(0))
+    expect(relatedLinks('labs')).toEqual([['ALT lab result', '/health']])
+    for (const [, href] of relatedLinks('notes')) expect(href).toBe('/health')
+    expect(document.body.innerHTML).not.toContain('/health/pcos-hub')
+    expect(document.body.innerHTML).not.toContain('/health/fatty-liver-hub')
+    expect(screen.queryByText(/Open in (PCOS|Fatty Liver) Health/)).not.toBeInTheDocument()
+    // With no profile entries, related rows never create an import offer.
+    expect(screen.queryByRole('button', { name: 'Import from profile' })).not.toBeInTheDocument()
+  }, UI_TEST_TIMEOUT_MS)
+
   it('links each related record read-only to its exact owning route and never copies one into history', async () => {
     const user = userEvent.setup()
     const api = fakeApi({ history: HISTORY.slice(0, 2), related: RELATED })
-    renderPage()
+    renderPage(HUB_CONDITIONS)
 
     await screen.findByLabelText('Search')
     for (const section of ['labs', 'appointments', 'notes'] as const) {
@@ -552,7 +570,8 @@ describe('Medical History views, import, and related links', () => {
     expect(within(relatedArea).queryAllByRole('button')).toEqual([])
     expect(within(relatedArea).queryAllByRole('textbox')).toEqual([])
     expect(renderedIds()).toEqual(['cond-active', 'allergy-year'])
-    expect(screen.queryByRole('button', { name: 'Import from profile' })).not.toBeInTheDocument()
+    // The chosen condition names are importable profile entries, so the offer is shown; related rows add none.
+    expect(screen.getByRole('button', { name: 'Import from profile' })).toBeInTheDocument()
     await user.type(screen.getByLabelText('Search'), 'questions')
     expect(renderedIds()).toEqual([])
     expect(screen.getByText(shownText(0))).toBeInTheDocument()
@@ -576,7 +595,7 @@ describe('Medical History views, import, and related links', () => {
       related: RELATED,
       listFailures: { lab_result: 1, health_note: 1 },
     })
-    renderPage()
+    renderPage(HUB_CONDITIONS)
 
     await screen.findByLabelText('Search')
     const labs = sectionByHeading('Labs')

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { cn } from '../../lib/cn'
-import { MOODS, METRIC_INFO, cleanWellness, type Hub, type Metric, type NutritionKey, type WellnessData } from '../../lib/wellness'
+import { MOODS, METRIC_INFO, cleanWellness, type Metric, type NutritionKey, type WellnessData } from '../../lib/wellness'
 import { Card } from '../ui/Card'
 import { PillButton } from '../ui/PillButton'
 import { SectionHeader } from '../ui/SectionHeader'
@@ -29,7 +29,7 @@ const NUMS: { key: NumKey; label: string; step: string }[] = [
 ]
 
 /** Which fields each hub shows. Fields a hub hides keep whatever is already stored for the day. */
-const SHOW: Record<Hub, { scales: ScaleKey[]; nums: NumKey[] }> = {
+const SHOW: Record<'pcos' | 'liver', { scales: ScaleKey[]; nums: NumKey[] }> = {
   pcos: { scales: ['energy', 'sleepQuality', 'acne', 'hairFall', 'skin', 'bloating'], nums: ['sleepHours', 'exerciseMin', 'veg', 'sugaryDrinks', 'friedMeals'] },
   liver: { scales: ['energy', 'sleepQuality'], nums: ['sleepHours', 'exerciseMin', 'steps', 'veg', 'sugaryDrinks', 'friedMeals', 'alcoholUnits'] },
 }
@@ -41,7 +41,7 @@ const read = (d: WellnessData | null, k: NumKey): string => {
 }
 
 interface Props {
-  hub: Hub
+  hub: 'pcos' | 'liver'
   date: string
   initial: WellnessData | null
   busy: boolean

@@ -7,7 +7,23 @@
 import { addDays, parseISO, toISO } from './dates'
 import { ISO_DATE } from './profile'
 
-export type Hub = 'pcos' | 'liver'
+/** Hubs that share the daily wellness_log record (one per date). The first two predate condition hubs. */
+export type Hub = 'pcos' | 'liver' | NewHub
+/** Condition hubs added later. Their check-ins carry data.hub and may only use the fields the backend allows. */
+export const NEW_HUBS = ['thyroid', 'diabetes', 'anaemia', 'bp', 'migraine'] as const
+export type NewHub = (typeof NEW_HUBS)[number]
+export const isNewHub = (h: unknown): h is NewHub => (NEW_HUBS as readonly unknown[]).includes(h)
+const ALL_HUBS: readonly string[] = ['pcos', 'liver', ...NEW_HUBS]
+
+/** Symptom ids per new hub. Mirrors the backend (ConditionHubRules.SYMPTOMS). */
+export const HUB_SYMPTOM_IDS: Record<NewHub, readonly string[]> = {
+  thyroid: ['fatigue', 'cold_sensitivity', 'heat_sensitivity', 'hair_thinning', 'dry_skin', 'weight_change', 'palpitations', 'constipation', 'brain_fog', 'low_mood'],
+  diabetes: ['thirst', 'frequent_urination', 'fatigue', 'blurred_vision', 'hunger', 'numbness_tingling', 'slow_healing', 'dizziness'],
+  anaemia: ['fatigue', 'dizziness', 'pale_skin', 'shortness_of_breath', 'cold_hands_feet', 'headache', 'brittle_nails', 'fast_heartbeat'],
+  bp: ['headache', 'dizziness', 'blurred_vision', 'chest_discomfort', 'shortness_of_breath', 'nosebleed', 'fatigue', 'palpitations'],
+  migraine: ['aura', 'nausea', 'light_sensitivity', 'sound_sensitivity', 'neck_tension', 'dizziness', 'fatigue', 'visual_disturbance'],
+}
+export const MAX_SYMPTOMS = 20
 
 export const METRICS = [
   'energy',
@@ -23,6 +39,10 @@ export const METRICS = [
   'sugaryDrinks',
   'friedMeals',
   'alcoholUnits',
+  'glucose_mg_dl',
+  'systolic',
+  'diastolic',
+  'headache_level',
 ] as const
 export type Metric = (typeof METRICS)[number]
 
@@ -49,7 +69,15 @@ export const METRIC_INFO: Record<Metric, MetricInfo> = {
   sugaryDrinks: { label: 'Sugary drinks', unit: '', min: 0, max: 20, integer: false },
   friedMeals: { label: 'Fried meals', unit: '', min: 0, max: 10, integer: false },
   alcoholUnits: { label: 'Alcohol units', unit: '', min: 0, max: 50, integer: false },
+  // Hand-entered readings of the condition hubs. Stored and shown as entered, never interpreted.
+  glucose_mg_dl: { label: 'Glucose reading', unit: 'mg/dL', min: 20, max: 600, integer: false },
+  systolic: { label: 'Systolic', unit: 'mmHg', min: 60, max: 260, integer: true },
+  diastolic: { label: 'Diastolic', unit: 'mmHg', min: 30, max: 160, integer: true },
+  headache_level: { label: 'Headache level', unit: '/10', min: 0, max: 10, integer: true },
 }
+
+/** Readings that must be whole numbers on the backend. */
+const WHOLE_READINGS: readonly Metric[] = ['systolic', 'diastolic', 'headache_level']
 
 export const NUTRITION_KEYS = ['veg', 'sugaryDrinks', 'friedMeals', 'alcoholUnits'] as const
 export type NutritionKey = (typeof NUTRITION_KEYS)[number]
@@ -57,6 +85,12 @@ export type NutritionKey = (typeof NUTRITION_KEYS)[number]
 export const HUB_METRICS: Record<Hub, Metric[]> = {
   pcos: ['energy', 'sleepHours', 'acne', 'hairFall', 'skin', 'bloating', 'exerciseMin', 'veg', 'sugaryDrinks'],
   liver: ['steps', 'exerciseMin', 'sleepHours', 'veg', 'sugaryDrinks', 'friedMeals', 'alcoholUnits', 'energy'],
+  // Glucose and blood pressure readings are listed as entered, not averaged, so they are not here.
+  thyroid: ['energy', 'sleepHours', 'sleepQuality', 'exerciseMin'],
+  diabetes: ['energy', 'sleepHours', 'exerciseMin', 'steps'],
+  anaemia: ['energy', 'sleepHours', 'sleepQuality', 'exerciseMin'],
+  bp: ['energy', 'sleepHours', 'sleepQuality', 'steps'],
+  migraine: ['headache_level', 'sleepHours', 'sleepQuality', 'energy'],
 }
 
 export const MOODS = [
@@ -71,6 +105,13 @@ export const MOODS = [
 export const moodLabel = (id: string | undefined): string => MOODS.find((m) => m.id === id)?.label ?? ''
 
 export interface WellnessData extends Record<string, unknown> {
+  /** Set on check-ins saved from a condition hub. Absent on older pcos/liver check-ins. */
+  hub?: Hub
+  symptoms?: string[]
+  glucose_mg_dl?: number
+  systolic?: number
+  diastolic?: number
+  headache_level?: number
   energy?: number
   sleepHours?: number
   sleepQuality?: number
@@ -94,7 +135,8 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 export function metricValue(e: WellnessData, m: Metric): number | undefined {
   const v = (NUTRITION_KEYS as readonly string[]).includes(m) ? e.nutrition?.[m as NutritionKey] : (e as Record<string, unknown>)[m]
   const { min, max } = METRIC_INFO[m]
-  return isNum(v) && v >= min && v <= max ? v : undefined
+  if (!isNum(v) || v < min || v > max) return undefined
+  return WHOLE_READINGS.includes(m) && !Number.isInteger(v) ? undefined : v
 }
 
 /** Keeps only valid values, so a record edited elsewhere can never break the page. */
@@ -108,10 +150,18 @@ export function cleanWellness(d: WellnessData): WellnessData {
   }
   if (typeof d.mood === 'string' && MOODS.some((x) => x.id === d.mood)) out.mood = d.mood
   if (typeof d.notes === 'string' && d.notes.trim()) out.notes = d.notes.trim().slice(0, 2000)
+  // Condition hub tag and symptoms. Symptoms only survive when they belong to the tagged hub, as the backend requires.
+  if (typeof d.hub === 'string' && ALL_HUBS.includes(d.hub)) out.hub = d.hub as Hub
+  if (isNewHub(out.hub) && Array.isArray(d.symptoms)) {
+    const known = HUB_SYMPTOM_IDS[out.hub]
+    const ids = [...new Set(d.symptoms.filter((s): s is string => typeof s === 'string' && known.includes(s)))].slice(0, MAX_SYMPTOMS)
+    if (ids.length) out.symptoms = ids
+  }
   return out
 }
 
-export const isEmptyWellness = (d: WellnessData): boolean => Object.keys(cleanWellness(d)).length === 0
+/** True when nothing a person entered is left. The hub tag alone does not count as an answer. */
+export const isEmptyWellness = (d: WellnessData): boolean => Object.keys(cleanWellness(d)).every((k) => k === 'hub')
 
 /** One entry per valid date; the last one in the list wins. */
 export function byDate(entries: WellnessEntry[]): Map<string, WellnessEntry> {

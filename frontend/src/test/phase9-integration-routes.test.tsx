@@ -17,7 +17,15 @@ import { addDays, parseISO, toISO, todayISO } from '../lib/dates'
 
 const TODAY = todayISO()
 const rel = (n: number) => toISO(addDays(parseISO(TODAY), n))
-const user: User = { id: 'u1', email: 'a@b.c', name: 'Ana Rose', profile: { onboardingCompleted: true } }
+const CHOSEN_USER: User = {
+  id: 'u1',
+  email: 'a@b.c',
+  name: 'Ana Rose',
+  profile: { onboardingCompleted: true, conditions: ['PCOS', 'Fatty liver'] },
+}
+/** A user who chose no condition: no condition hub tiles, cards or routes. */
+const NO_CONDITION_USER: User = { ...CHOSEN_USER, profile: { onboardingCompleted: true, conditions: [] } }
+let user: User = CHOSEN_USER
 
 interface Rec { id: string; type: string; clientId: string | null; date: string | null; data: Record<string, unknown>; createdAt: string; updatedAt: string }
 interface Call { method: string; url: string }
@@ -84,6 +92,7 @@ const SEED: Seed[] = [
 ]
 
 afterEach(() => {
+  user = CHOSEN_USER
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -139,6 +148,18 @@ describe('Phase 9 concrete pages', () => {
     expect(link).toHaveAttribute('href', '/life/tasks')
     expect(link.closest('section')).toHaveAttribute('aria-current', 'date')
   })
+})
+
+describe('Condition hubs stay private', () => {
+  it.each(['/health/pcos-hub', '/health/fatty-liver-hub'])('%s is NotFound for a user who did not choose it', async (route) => {
+    user = NO_CONDITION_USER
+    fakeApi(SEED)
+    renderAt(route)
+    expect(await screen.findByRole('heading', { level: 1, name: 'We could not find that page' })).toBeInTheDocument()
+    expect(screen.queryByText(/PCOS|Fatty Liver/i)).not.toBeInTheDocument()
+    // The title updates after the heading renders; under load it can lag, so wait for it (same assertion).
+    await waitFor(() => expect(document.title).toBe('Bloomly'), { timeout: 20_000 })
+  }, 30_000)
 })
 
 describe('Earlier features keep their behavior', () => {

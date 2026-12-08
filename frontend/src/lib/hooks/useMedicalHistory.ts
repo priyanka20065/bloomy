@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOptionalProfile } from '../auth'
+import { useChosenConditions } from './useChosenConditions'
 import { useBunnyBus } from '../bunny/reactionBus'
 import {
   buildMedicalHistory,
@@ -8,6 +9,7 @@ import {
   historySummaries,
   planHistoryImport,
   projectRelatedHealthRecords,
+  relatedRouteFor,
   resolveHistoryImportResponse,
   sortMedicalTimeline,
   type HistoryDraft,
@@ -365,6 +367,7 @@ export function useMedicalHistory(
   query: HistoryQuery = DEFAULT_HISTORY_QUERY,
 ): UseMedicalHistoryResult {
   const profile = useOptionalProfile()
+  const chosenConditions = useChosenConditions()
   const bus = useBunnyBus()
   const history = useIndependentRecordList(
     'medical_history',
@@ -425,11 +428,15 @@ export function useMedicalHistory(
   const categories = useMemo(() => groupMedicalCategories(filtered), [filtered])
   const summaries = useMemo(() => historySummaries(history.items), [history.items])
 
-  const related = useMemo<RelatedHistoryLinks>(() => ({
-    labs: labs.items,
-    appointments: appointments.items,
-    notes: notes.items,
-  }), [appointments.items, labs.items, notes.items])
+  const related = useMemo<RelatedHistoryLinks>(() => {
+    // Links to a condition hub the user did not choose fall back to /health.
+    const safe = (links: RelatedHealthLink[]): RelatedHealthLink[] =>
+      links.map((link) => {
+        const to = relatedRouteFor(link.to, chosenConditions)
+        return to === link.to ? link : { ...link, to }
+      })
+    return { labs: safe(labs.items), appointments: appointments.items, notes: safe(notes.items) }
+  }, [appointments.items, chosenConditions, labs.items, notes.items])
 
   const relatedLoadingBySection = useMemo<RelatedHistoryLoading>(() => ({
     labs: labs.loading,

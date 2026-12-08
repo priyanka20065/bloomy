@@ -1,3 +1,4 @@
+import { CONDITION_HUB_CONFIG } from '../lib/conditionHubs'
 import type { Hub } from '../lib/wellness'
 
 export interface EduCard {
@@ -73,9 +74,19 @@ export const EDUCATION: Record<Hub, EduCard[]> = {
       body: 'Lab ranges differ between labs, age and sex. A single number does not tell the whole story. Keep your reports together and go through them with your doctor.',
     },
   ],
+  thyroid: CONDITION_HUB_CONFIG.thyroid.education,
+  diabetes: CONDITION_HUB_CONFIG.diabetes.education,
+  anaemia: CONDITION_HUB_CONFIG.anaemia.education,
+  bp: CONDITION_HUB_CONFIG.bp.education,
+  migraine: CONDITION_HUB_CONFIG.migraine.education,
 }
 
 export const HUB_DISCLAIMER: Record<Hub, string> = {
   pcos: 'Bloomly does not diagnose or treat PCOS. This hub helps you notice patterns and prepare for doctor visits. Talk to your doctor about your health.',
   liver: 'Bloomly does not diagnose or treat fatty liver or any other condition. This hub helps you keep habits and results in one place. Talk to your doctor about your health.',
+  thyroid: CONDITION_HUB_CONFIG.thyroid.disclaimer,
+  diabetes: CONDITION_HUB_CONFIG.diabetes.disclaimer,
+  anaemia: CONDITION_HUB_CONFIG.anaemia.disclaimer,
+  bp: CONDITION_HUB_CONFIG.bp.disclaimer,
+  migraine: CONDITION_HUB_CONFIG.migraine.disclaimer,
 }

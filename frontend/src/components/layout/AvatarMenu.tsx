@@ -119,6 +119,19 @@ export function AvatarMenu() {
           </PillButton>
           <PillButton
             variant="ghost"
+            icon="health_and_safety"
+            fullWidth
+            role="menuitem"
+            className="mb-2 min-h-11"
+            onClick={() => {
+              setOpen(false)
+              navigate('/settings/health-profile')
+            }}
+          >
+            Health profile
+          </PillButton>
+          <PillButton
+            variant="ghost"
             icon="rate_review"
             fullWidth
             role="menuitem"

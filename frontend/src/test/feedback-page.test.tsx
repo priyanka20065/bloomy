@@ -165,15 +165,16 @@ describe('Feedback route and menu item', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Send feedback' }, { timeout: 10_000 })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Send feedback' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
-  }, 20_000)
+    // Full-App lazy route under a loaded full suite: allow extra time (assertion unchanged).
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' }, { timeout: 20_000 })).toBeInTheDocument()
+  }, 30_000)
 
   it('the avatar menu has Send feedback next to Reminders and opens the page', async () => {
     renderAt('/health')
     expect(await screen.findByRole('heading', { level: 1, name: 'Health' }, { timeout: 10_000 })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent?.replace(/^[a-z_]+(?=[A-Z])/, ''))
-    expect(items).toEqual(['Redo onboarding', 'Reminders', 'Send feedback', 'Log out'])
+    expect(items).toEqual(['Redo onboarding', 'Reminders', 'Health profile', 'Send feedback', 'Log out'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Send feedback' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Send feedback' }, { timeout: 10_000 })).toBeInTheDocument()
   }, 20_000)

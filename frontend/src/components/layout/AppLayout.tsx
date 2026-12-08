@@ -7,6 +7,7 @@ import { BunnyRuntime } from '../bunny/BunnyRuntime'
 import { ReminderSchedulerHost } from '../reminders/ReminderSchedulerHost'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { headerFor } from '../../lib/nav'
+import { useChosenConditions } from '../../lib/hooks/useChosenConditions'
 import { RouteErrorBoundary } from '../app/ErrorBoundary'
 import { SkipLink } from '../app/SkipLink'
 import { RouteAnnouncer } from '../app/RouteAnnouncer'
@@ -14,7 +15,8 @@ import { RouteAnnouncer } from '../app/RouteAnnouncer'
 export function AppLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { title, back, backTo } = headerFor(pathname)
+  const chosen = useChosenConditions()
+  const { title, back, backTo } = headerFor(pathname, chosen)
   return (
     <div className="min-h-screen bg-surface lg:pl-64">
       <SkipLink />

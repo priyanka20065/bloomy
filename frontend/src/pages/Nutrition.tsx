@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Card, ErrorState, Icon, PillButton, Skeleton } from '../components/ui'
 import { HubTiles } from './HubPage'
+import { useChosenConditions } from '../lib/hooks/useChosenConditions'
 import { cn } from '../lib/cn'
 import { useMeals, type MealRecord } from '../lib/hooks/useMeals'
 import { useWater } from '../lib/hooks/useWater'
@@ -218,6 +219,7 @@ function Diary({ meals, targetKcal, kcal, loading, error, reload }: { meals: Mea
 }
 export function Nutrition() {
   const meals = useMeals()
+  const pcosChosen = useChosenConditions().includes('pcos')
   const todayMeals = meals.meals.filter((m) => m.date === meals.today)
   const kcal = sumMacros(todayMeals.map((m) => m.data)).kcal
   return (
@@ -232,10 +234,10 @@ export function Nutrition() {
               </span>
               <h2 className="font-headline-md text-headline-md text-on-surface">Nutrition sanctuary</h2>
             </div>
-            <div className="flex items-center gap-1.5 rounded-full bg-tertiary-container/40 px-3 py-1 text-on-tertiary-container shadow-sm">
+            {pcosChosen && (<div className="flex items-center gap-1.5 rounded-full bg-tertiary-container/40 px-3 py-1 text-on-tertiary-container shadow-sm">
               <Icon name="eco" filled className="text-[16px] text-tertiary" />
               <span className="font-label-sm text-label-sm font-semibold">PCOS-aware mode</span>
-            </div>
+            </div>)}
           </div>
           <Scanner />
         </div>

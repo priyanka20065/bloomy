@@ -10,6 +10,7 @@ import { UpdatePrompt } from './components/offline/UpdatePrompt'
 import { NotificationNavigator } from './components/reminders/NotificationNavigator'
 import { RouteLoading } from './components/app/RouteLoading'
 import { AppErrorBoundary } from './components/app/ErrorBoundary'
+import { ConditionRoute } from './components/app/ConditionRoute'
 
 // Every page under App_Layout and the onboarding route is code-split.
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })))
@@ -19,11 +20,13 @@ const RememberThis = lazy(() => import('./pages/RememberThis').then((m) => ({ de
 const DailyCheckIn = lazy(() => import('./pages/DailyCheckIn').then((m) => ({ default: m.DailyCheckIn })))
 const WeeklyPlanner = lazy(() => import('./pages/WeeklyPlanner').then((m) => ({ default: m.WeeklyPlanner })))
 const ReminderSettings = lazy(() => import('./pages/ReminderSettings').then((m) => ({ default: m.ReminderSettings })))
+const HealthProfile = lazy(() => import('./pages/HealthProfile').then((m) => ({ default: m.HealthProfile })))
 const Feedback = lazy(() => import('./pages/Feedback').then((m) => ({ default: m.Feedback })))
 const CharacterCustomization = lazy(() => import('./pages/CharacterCustomization').then((m) => ({ default: m.CharacterCustomization })))
 const PeriodTracker = lazy(() => import('./pages/PeriodTracker').then((m) => ({ default: m.PeriodTracker })))
 const PcosHub = lazy(() => import('./pages/PcosHub').then((m) => ({ default: m.PcosHub })))
 const LiverHub = lazy(() => import('./pages/LiverHub').then((m) => ({ default: m.LiverHub })))
+const ConditionHub = lazy(() => import('./pages/ConditionHub').then((m) => ({ default: m.ConditionHub })))
 const Health = lazy(() => import('./pages/Health').then((m) => ({ default: m.Health })))
 const Medicines = lazy(() => import('./pages/Medicines').then((m) => ({ default: m.Medicines })))
 const MedicalHistory = lazy(() => import('./pages/MedicalHistory').then((m) => ({ default: m.MedicalHistory })))
@@ -85,8 +88,13 @@ export function App() {
           <Route path="buddy" element={<Buddy />} />
           <Route path="buddy/character-customization" element={<CharacterCustomization />} />
           <Route path="health/period-tracker" element={<PeriodTracker />} />
-          <Route path="health/pcos-hub" element={<PcosHub />} />
-          <Route path="health/fatty-liver-hub" element={<LiverHub />} />
+          <Route path="health/pcos-hub" element={<ConditionRoute id="pcos"><PcosHub /></ConditionRoute>} />
+          <Route path="health/fatty-liver-hub" element={<ConditionRoute id="liver"><LiverHub /></ConditionRoute>} />
+          <Route path="health/thyroid-hub" element={<ConditionRoute id="thyroid"><ConditionHub hubKey="thyroid" /></ConditionRoute>} />
+          <Route path="health/diabetes-hub" element={<ConditionRoute id="diabetes"><ConditionHub hubKey="diabetes" /></ConditionRoute>} />
+          <Route path="health/anaemia-hub" element={<ConditionRoute id="anaemia"><ConditionHub hubKey="anaemia" /></ConditionRoute>} />
+          <Route path="health/blood-pressure-hub" element={<ConditionRoute id="bp"><ConditionHub hubKey="bp" /></ConditionRoute>} />
+          <Route path="health/migraine-hub" element={<ConditionRoute id="migraine"><ConditionHub hubKey="migraine" /></ConditionRoute>} />
           <Route path="nutrition/meal-diary" element={<MealDiary />} />
           <Route path="nutrition/hydration" element={<Hydration />} />
           <Route path="nutrition/food-scanner" element={<FoodScanner />} />
@@ -108,6 +116,7 @@ export function App() {
           <Route path="buddy/daily-check-in" element={<DailyCheckIn />} />
           <Route path="life/weekly-planner" element={<WeeklyPlanner />} />
           <Route path="settings/reminders" element={<ReminderSettings />} />
+          <Route path="settings/health-profile" element={<HealthProfile />} />
           <Route path="settings/feedback" element={<Feedback />} />
           <Route path=":tab/:slug" element={<ModulePlaceholder />} />
           <Route path="*" element={<NotFound />} />

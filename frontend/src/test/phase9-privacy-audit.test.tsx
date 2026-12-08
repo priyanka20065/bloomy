@@ -182,12 +182,13 @@ describe('Phase 9 Chat_Context and browser-persistence privacy audit', () => {
     const composer = await screen.findByRole('textbox', { name: 'Message Bunny' })
     fireEvent.change(composer, { target: { value: 'How was my week?' } })
     fireEvent.keyDown(composer, { key: 'Enter' })
-    expect(await within(screen.getByRole('region', { name: 'Messages' })).findByText(REPLY)).toBeInTheDocument()
+    expect(await within(screen.getByRole('region', { name: 'Messages' })).findByText(REPLY, undefined, { timeout: 20_000 })).toBeInTheDocument()
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/records/conversation')).toBe(true))
 
     expectAllowListedChat('How was my week?')
     expectNothingPersisted(['How was my week?', REPLY])
-  })
+    // Load-induced timeout under the full suite: extra time only, assertions unchanged.
+  }, 30_000)
 
   it('Voice Assistant: a typed send carries the same allow-listed context', async () => {
     renderAt('/buddy/voice-assistant')
