@@ -6,7 +6,8 @@ import {
   BACKGROUNDS,
   conditionChoices,
   conditionsForSex,
-  GOALS,
+  goalChoices,
+  goalsForSex,
   NOTIFICATION_LABELS,
   OUTFITS,
   type Draft,
@@ -122,9 +123,15 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
       )
     case 3:
       return (
-        <div>
+        <div className="flex flex-col gap-4">
+          <Field why="Used to show only the features that fit you. Optional.">
+            <SexChips
+              value={d.sex}
+              onChange={(sex) => set({ sex, conditions: conditionsForSex(d.conditions, sex), goals: goalsForSex(d.goals, sex) })}
+            />
+          </Field>
           <div role="group" aria-label="Wellness goals" className="flex flex-wrap gap-2">
-            {GOALS.map((g) => (
+            {goalChoices(d.sex).map((g) => (
               <Chip key={g} accent="rose" selected={d.goals.includes(g)} className="!h-10 !px-4" onClick={() => set({ goals: toggleIn(d.goals, g) })}>
                 {g}
               </Chip>
@@ -140,9 +147,6 @@ export function StepBody({ step, draft: d, errors: e, set, userName }: StepProps
             <span className="block font-label-md text-label-md text-on-surface-variant">Your name</span>
             <span className="font-title-md text-title-md text-on-surface">{userName}</span>
           </div>
-          <Field why="Used to show only the features that fit you. Optional.">
-            <SexChips value={d.sex} onChange={(sex) => set({ sex, conditions: conditionsForSex(d.conditions, sex) })} />
-          </Field>
           <Field why="Age helps tailor suggestions. Optional.">
             <TextInput label="Age" inputMode="numeric" value={d.age} error={e.age} onChange={(ev) => set({ age: ev.target.value })} placeholder="e.g. 28" />
           </Field>

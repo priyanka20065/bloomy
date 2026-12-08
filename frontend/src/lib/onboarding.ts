@@ -28,6 +28,17 @@ export const GOALS = [
   'Medicine routine',
   'Stay organised',
 ]
+/** Goal chips that only make sense with cycle features; hidden for male. */
+export const CYCLE_GOALS = ['Cycle health', 'PCOS care']
+
+/** Goal chips offered for a sex; the cycle and PCOS goals are left out for male. */
+export const goalChoices = (sex: string | undefined): string[] =>
+  cycleFeaturesEnabled({ sex }) ? GOALS : GOALS.filter((g) => !CYCLE_GOALS.includes(g))
+
+/** Remove the cycle and PCOS goals from a goal list when the sex is male. */
+export const goalsForSex = (list: string[], sex: string | undefined): string[] =>
+  cycleFeaturesEnabled({ sex }) ? list : list.filter((g) => !CYCLE_GOALS.includes(g))
+
 export const CONDITIONS = [...CONDITION_OPTIONS.map((o) => o.label), 'None', 'Other']
 const PCOS_LABEL = CONDITION_OPTIONS.find((o) => o.id === 'pcos')?.label ?? 'PCOS'
 
@@ -112,7 +123,7 @@ export function draftFromProfile(p: BloomlyProfile): Draft {
   const other = p.conditions?.filter((c) => !CONDITIONS.includes(c))[0] ?? ''
   return {
     bunnyName: p.bunnyName ?? DEFAULT_BUNNY_NAME,
-    goals: p.goals,
+    goals: goalsForSex(p.goals, p.sex),
     age: s(p.age),
     sex: p.sex ?? '',
     heightCm: s(p.heightCm),
@@ -169,7 +180,7 @@ export function validateStep(step: number, d: Draft, today: string = todayISO())
       break
     }
     case 3:
-      if (d.goals.length === 0) e.goals = 'Pick at least one goal so Bloomly can tailor your days.'
+      if (goalsForSex(d.goals, d.sex).length === 0) e.goals = 'Pick at least one goal so Bloomly can tailor your days.'
       break
     case 4:
       set('age', numberIssue(d.age, 'Age', 10, 120, true))
@@ -213,9 +224,9 @@ export function payloadForStep(step: number, d: Draft, now: Date = new Date()): 
     case 2:
       return { bunnyName: d.bunnyName.trim() }
     case 3:
-      return { goals: d.goals }
+      return { goals: goalsForSex(d.goals, d.sex), sex: d.sex || null }
     case 4:
-      return { age: numOrNull(d.age), sex: d.sex || null, heightCm: numOrNull(d.heightCm), weightKg: numOrNull(d.weightKg) }
+      return { age: numOrNull(d.age), heightCm: numOrNull(d.heightCm), weightKg: numOrNull(d.weightKg) }
     case 5: {
       if (!d.consent) return { consent: { healthData: false, at: now.toISOString() }, conditions: null, allergies: null, medicines: null }
       const conditions = conditionsForSex(d.conditions, d.sex).filter((c) => c !== 'Other')

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../components/ui/Toast'
 import { AuthProvider } from '../lib/auth'
-import { conditionChoices, draftFromProfile, nextStep, payloadForStep, prevStep } from '../lib/onboarding'
+import { conditionChoices, draftFromProfile, goalChoices, nextStep, payloadForStep, prevStep, validateStep } from '../lib/onboarding'
 import { parseProfile } from '../lib/profile'
 import { cycleFeaturesEnabled, pcosAvailable, SEX_OPTIONS } from '../lib/sex'
 import { HealthProfile } from '../pages/HealthProfile'
@@ -70,10 +70,24 @@ describe('onboarding rules', () => {
     const male = draftFromProfile(parseProfile({ sex: 'male' }))
     expect(payloadForStep(5, { ...male, consent: true, conditions: ['PCOS', 'Thyroid'] }).conditions).toEqual(['Thyroid'])
   })
-  it('saves sex in the step 4 payload and clears it with null', () => {
-    const d = draftFromProfile(parseProfile({}))
-    expect(payloadForStep(4, { ...d, sex: 'other' }).sex).toBe('other')
-    expect(payloadForStep(4, d).sex).toBeNull()
+  it('saves sex with the goals in the step 3 payload, clears it with null, and keeps it out of step 4', () => {
+    const d = { ...draftFromProfile(parseProfile({})), goals: ['Hydration'] }
+    expect(payloadForStep(3, { ...d, sex: 'other' })).toEqual({ goals: ['Hydration'], sex: 'other' })
+    expect(payloadForStep(3, d)).toEqual({ goals: ['Hydration'], sex: null })
+    expect('sex' in payloadForStep(4, { ...d, sex: 'other' })).toBe(false)
+  })
+  it('offers the cycle and PCOS goals unless male, and never sends them for male', () => {
+    expect(goalChoices('male')).not.toContain('Cycle health')
+    expect(goalChoices('male')).not.toContain('PCOS care')
+    expect(goalChoices('male')).toContain('Hydration')
+    for (const sex of ['female', 'other', 'prefer_not', undefined]) {
+      expect(goalChoices(sex)).toContain('Cycle health')
+      expect(goalChoices(sex)).toContain('PCOS care')
+    }
+    const d = { ...draftFromProfile(parseProfile({})), sex: 'male' as const, goals: ['Cycle health', 'PCOS care', 'Hydration'] }
+    expect(payloadForStep(3, d).goals).toEqual(['Hydration'])
+    expect(draftFromProfile(parseProfile({ sex: 'male', goals: ['Cycle health', 'Hydration'] })).goals).toEqual(['Hydration'])
+    expect(validateStep(3, { ...d, goals: ['Cycle health'] }).goals).toBeDefined()
   })
 })
 
@@ -88,25 +102,33 @@ function renderOnboarding() {
 }
 
 describe('Onboarding page', () => {
-  it('male: Sex is a radiogroup, step 5 has no PCOS chip, Continue goes 5 to 7 and Back returns to 5', async () => {
-    signIn({ onboardingStep: 4, goals: ['Hydration'] })
+  it('male: Sex is on the goals step, no cycle or PCOS goal chips, step 5 has no PCOS chip, Continue goes 5 to 7 and Back returns to 5', async () => {
+    signIn({ onboardingStep: 3, goals: ['Cycle health', 'Hydration'] })
     const f = echoFetch()
     vi.stubGlobal('fetch', f)
     const u = userEvent.setup()
     renderOnboarding()
     const group = screen.getByRole('radiogroup', { name: /Sex/ })
     expect(group).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cycle health' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'PCOS care' })).toBeInTheDocument()
     await u.click(screen.getByRole('radio', { name: 'Male' }))
     expect(screen.getByRole('radio', { name: 'Male' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: 'Female' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('button', { name: 'Cycle health' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'PCOS care' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Hydration' })).toHaveAttribute('aria-pressed', 'true')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(bodies(f)[0]).toEqual({ goals: ['Hydration'], sex: 'male', onboardingStep: 4 })
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { name: 'Health information' })).toBeInTheDocument()
-    expect(bodies(f)[0]).toMatchObject({ sex: 'male', onboardingStep: 5 })
+    expect('sex' in bodies(f)[1]).toBe(false)
     expect(screen.queryByRole('button', { name: 'PCOS' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Thyroid' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('heading', { name: 'Your daily routine' })).toBeInTheDocument()
-    expect(bodies(f)[1]).toMatchObject({ onboardingStep: 7 })
+    expect(bodies(f)[2]).toMatchObject({ onboardingStep: 7 })
     expect(bodies(f).some((b) => 'cycleLength' in b)).toBe(false)
     await u.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('heading', { name: 'Health information' })).toBeInTheDocument()
@@ -132,18 +154,19 @@ describe('Onboarding page', () => {
   })
 
   it('choosing male removes a selected PCOS chip from the draft', async () => {
-    signIn({ onboardingStep: 4, sex: 'female', consent: { healthData: true, at: '2024-01-01T00:00:00Z' }, conditions: ['PCOS'] })
+    signIn({ onboardingStep: 3, goals: ['Hydration'], sex: 'female', consent: { healthData: true, at: '2024-01-01T00:00:00Z' }, conditions: ['PCOS'] })
     const f = echoFetch()
     vi.stubGlobal('fetch', f)
     const u = userEvent.setup()
     renderOnboarding()
     await u.click(screen.getByRole('radio', { name: 'Male' }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Continue' }))
     await screen.findByRole('heading', { name: 'Health information' })
     expect(screen.queryByRole('button', { name: 'PCOS' })).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(f).toHaveBeenCalledTimes(2))
-    expect(bodies(f)[1].conditions).toEqual([])
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(3))
+    expect(bodies(f)[2].conditions).toEqual([])
   })
 })
 
@@ -172,6 +195,16 @@ describe('Health profile', () => {
     await u.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(f).toHaveBeenCalledTimes(2))
     expect(bodies(f)[1].conditions).toEqual(['Thyroid'])
+  })
+
+  it('switching to male also removes the cycle and PCOS goals from saved goals', async () => {
+    signIn({ onboardingCompleted: true, consent, goals: ['Cycle health', 'PCOS care', 'Hydration'] })
+    const f = echoFetch()
+    vi.stubGlobal('fetch', f)
+    renderPage()
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Male' }))
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(1))
+    expect(bodies(f)[0]).toEqual({ sex: 'male', goals: ['Hydration'] })
   })
 
   it.each(['female', 'other', 'prefer_not'])('%s keeps the PCOS chip', (sex) => {

@@ -135,7 +135,7 @@ describe('Onboarding page', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/me/profile')
     expect(init?.method).toBe('PATCH')
-    expect(JSON.parse(String(init?.body))).toEqual({ goals: ['Hydration'], onboardingStep: 4 })
+    expect(JSON.parse(String(init?.body))).toEqual({ goals: ['Hydration'], sex: null, onboardingStep: 4 })
     expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
   })
 

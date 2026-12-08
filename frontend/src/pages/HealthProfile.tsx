@@ -10,7 +10,7 @@ import { Chip } from '../components/ui/Chip'
 import { TextInput } from '../components/ui/TextInput'
 import { useToast } from '../components/ui/Toast'
 import { useProfile } from '../lib/auth'
-import { conditionChoices, conditionsForSex, draftFromProfile } from '../lib/onboarding'
+import { conditionChoices, conditionsForSex, draftFromProfile, goalsForSex } from '../lib/onboarding'
 import type { Sex } from '../lib/sex'
 import { SexChips } from '../components/onboarding/SexChips'
 
@@ -71,7 +71,8 @@ export function HealthProfile() {
     setSex(next)
     setConditions((cur) => conditionsForSex(cur, next))
     try {
-      await patchProfile({ sex: next || null })
+      const goals = goalsForSex(profile.goals, next)
+      await patchProfile(goals.length === profile.goals.length ? { sex: next || null } : { sex: next || null, goals })
     } catch {
       if (mounted.current) setSex(previous)
       toast.show(HEALTH_PROFILE_COPY.failure, 'error')
