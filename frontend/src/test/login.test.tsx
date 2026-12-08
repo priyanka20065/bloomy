@@ -40,8 +40,10 @@ describe('Login', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.co')
     await userEvent.type(screen.getByLabelText('Password'), 'password1')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    const [url, init] = fetchMock.mock.calls[0]
+    // The page first checks /api/health (server wake-up), then sends the credentials exactly once.
+    const loginCalls = () => fetchMock.mock.calls.filter(([u]) => u === '/api/auth/login')
+    await waitFor(() => expect(loginCalls()).toHaveLength(1))
+    const [url, init] = loginCalls()[0]
     expect(url).toBe('/api/auth/login')
     expect(JSON.parse(init.body)).toEqual({ email: 'a@b.co', password: 'password1' })
     await waitFor(() => expect(localStorage.getItem('bloomly.token')).toBe('t'))

@@ -5,6 +5,7 @@ import { PillButton } from '../components/ui/PillButton'
 import { Spinner } from '../components/ui/States'
 import { TextInput } from '../components/ui/TextInput'
 import { useAuth } from '../lib/auth'
+import { waitForServer, WAKE_NOTICE } from '../lib/serverWake'
 import { validateEmail, validatePassword, type FieldErrors } from '../lib/validation'
 
 export function Register() {
@@ -16,6 +17,7 @@ export function Register() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [serverError, setServerError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [waking, setWaking] = useState(false)
 
   if (token && !loading) return <Navigate to="/" replace />
 
@@ -32,6 +34,7 @@ export function Register() {
     if (Object.keys(next).length) return
     setLoading(true)
     try {
+      await waitForServer(setWaking)
       await register(name.trim(), email.trim(), password)
       navigate('/', { replace: true })
     } catch (err) {
@@ -49,6 +52,9 @@ export function Register() {
             {serverError}
           </div>
         )}
+        <p role="status" aria-live="polite" className={waking ? 'font-body-md text-body-md text-on-surface-variant' : 'sr-only'}>
+          {waking ? WAKE_NOTICE : ''}
+        </p>
         <TextInput label="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
         <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} placeholder="you@example.com" />
         <TextInput label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />

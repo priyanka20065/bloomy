@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Navigate, useLocation } from 'react-router-dom'
 import { api, ApiError, clearSession, getToken, TOKEN_KEY, USER_KEY } from './api'
 import { parseProfile, type BloomlyProfile } from './profile'
+import { isGatewayError, wakeServer } from './serverWake'
 
 export { subscribeSessionClear, type SessionClearListener, type SessionClearReason } from './api'
 
@@ -60,15 +61,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user)
   }, [])
 
+  // Login is safe to repeat, so a gateway error (server still waking) is retried once after the wait.
+  const requestLogin = useCallback(async (email: string, password: string): Promise<AuthResponse> => {
+    const attempt = () => api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } })
+    try {
+      return await attempt()
+    } catch (err) {
+      if (!(err instanceof ApiError) || !isGatewayError(err.status)) throw err
+      await wakeServer()
+      return attempt()
+    }
+  }, [])
+
   const login = useCallback(
-    async (email: string, password: string) =>
-      store(await api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } })),
-    [store],
+    async (email: string, password: string) => store(await requestLogin(email, password)),
+    [store, requestLogin],
   )
 
   const register = useCallback(
-    async (name: string, email: string, password: string) =>
-      store(await api<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } })),
+    async (name: string, email: string, password: string) => {
+      const attempt = () => api<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } })
+      let res: AuthResponse
+      try {
+        res = await attempt()
+      } catch (err) {
+        if (!(err instanceof ApiError) || !isGatewayError(err.status)) throw err
+        // The gateway gave up, but the account may have been created. Check by signing in before resending.
+        await wakeServer()
+        try {
+          res = await api<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } })
+        } catch {
+          res = await attempt()
+        }
+      }
+      store(res)
+    },
     [store],
   )
 

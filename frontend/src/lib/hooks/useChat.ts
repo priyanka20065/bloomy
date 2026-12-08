@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aiApi } from '../aiApi'
 import { ApiError } from '../api'
+import { isWakeError, WAKE_FRIENDLY_ERROR } from '../serverWake'
 import { useBunnyBus } from '../bunny/reactionBus'
 import { buildChatRequest } from '../chatContext'
 import {
@@ -26,6 +27,7 @@ export const CHAT_ERRORS = Object.freeze({
   load: 'We could not load your conversations. Try again.',
   rateLimited: 'You have reached the chat limit for now. Your message is still here. Try again a little later.',
   failed: 'The assistant could not reply just now. Your message is still here. Try again.',
+  waking: `${WAKE_FRIENDLY_ERROR} Your message is still here.`,
   save: 'We could not save this conversation. The reply is still here. Try again.',
 })
 
@@ -243,7 +245,9 @@ export function useChat(): UseChatResult {
           setAvailable(false)
           setError(null)
         } else {
-          setError(code === 'rate_limited' ? CHAT_ERRORS.rateLimited : CHAT_ERRORS.failed)
+          setError(
+            code === 'rate_limited' ? CHAT_ERRORS.rateLimited : isWakeError(e) ? CHAT_ERRORS.waking : CHAT_ERRORS.failed,
+          )
         }
         return false
       }

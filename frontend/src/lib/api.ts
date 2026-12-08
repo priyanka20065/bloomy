@@ -1,6 +1,9 @@
 import { reportHttpResponse, reportNetworkFailure } from './offline/connectivity'
 
+import { isGatewayError, probeServerOnce, wakeServer, WAKE_FRIENDLY_ERROR } from './serverWake'
+
 const BASE = '/api'
+const GET_GATEWAY_RETRIES = 3
 export const TOKEN_KEY = 'bloomly.token'
 export const USER_KEY = 'bloomly.user'
 
@@ -35,6 +38,15 @@ export function clearSession(reason: SessionClearReason = 'signout'): void {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
   for (const listener of [...sessionClearListeners]) listener(reason)
+}
+
+async function isBackendJsonError(res: Response): Promise<boolean> {
+  try {
+    const json: unknown = JSON.parse(await res.clone().text())
+    return typeof json === 'object' && json !== null && typeof (json as { error?: unknown }).error === 'string'
+  } catch {
+    return false
+  }
 }
 
 export async function api<T = unknown>(
@@ -72,19 +84,45 @@ export async function api<T = unknown>(
     if (s) url += `?${s}`
   }
 
-  let res: Response
-  try {
-    res = await fetch(url, {
-      method: options.method ?? 'GET',
-      headers,
-      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
-    })
-  } catch {
-    reportNetworkFailure()
+  const method = options.method ?? 'GET'
+  const init: RequestInit = {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
+  }
+  // Only GET is repeated automatically; other methods could duplicate a write.
+  const maxRetries = method.toUpperCase() === 'GET' ? GET_GATEWAY_RETRIES : 0
+
+  let res: Response | undefined
+  for (let attempt = 0; ; attempt++) {
+    let networkFailed = false
+    res = undefined
+    try {
+      res = await fetch(url, init)
+    } catch {
+      networkFailed = true
+      reportNetworkFailure()
+    }
+    if (!networkFailed && res) {
+      // Any HTTP response, whatever its status, means the server is reachable (Requirement 11.5).
+      reportHttpResponse()
+    }
+    // A gateway status whose body is Bloomly's own JSON error came from the backend itself (it is awake),
+    // so only bare proxy/platform responses and network failures are retried.
+    const retryable =
+      networkFailed || (res !== undefined && isGatewayError(res.status) && !(await isBackendJsonError(res)))
+    if (!retryable || attempt >= maxRetries) break
+    if (networkFailed) {
+      // A request that never reached the server: retry only if the server answers a health check now.
+      // A device that is truly offline fails fast instead of waiting up to 90 s.
+      if (!(await probeServerOnce())) break
+    } else {
+      await wakeServer()
+    }
+  }
+  if (!res) {
     throw new ApiError(0, 'Cannot reach the server. Please check your connection.')
   }
-  // Any HTTP response, whatever its status, means the server is reachable (Requirement 11.5).
-  reportHttpResponse()
 
   if (res.status === 204) {
     if (options.expectedStatus !== undefined && res.status !== options.expectedStatus) {
@@ -109,7 +147,9 @@ export async function api<T = unknown>(
     const msg =
       json && typeof json === 'object' && 'error' in json && typeof (json as { error: unknown }).error === 'string'
         ? (json as { error: string }).error
-        : `Request failed (${res.status})`
+        : isGatewayError(res.status)
+          ? WAKE_FRIENDLY_ERROR
+          : `Request failed (${res.status})`
     // Expired/invalid session: clear it and go to login. Auth endpoints report bad credentials as 401 themselves.
     if (res.status === 401 && !path.startsWith('/auth/')) {
       clearSession('expired')

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { aiApi } from '../../lib/aiApi'
 import { ApiError } from '../../lib/api'
+import { isWakeError, WAKE_FRIENDLY_ERROR } from '../../lib/serverWake'
 import { useBunnyBus } from '../../lib/bunny/reactionBus'
 import {
   MAX_RECORDING_SEC,
@@ -39,6 +40,7 @@ const START_ERRORS = {
 
 function aiFailureNotice(e: unknown): string {
   const status = e instanceof ApiError ? e.status : 0
+  if (isWakeError(e)) return `${WAKE_FRIENDLY_ERROR} Please type what you said for now.`
   if (status === 503) return 'Transcription is off right now, so please type what you said.'
   if (status === 429) return 'You have reached the transcription limit for now. Please type what you said.'
   return 'We could not turn this recording into text. Please type what you said.'

@@ -1,5 +1,6 @@
 import { api, ApiError, clearSession, getToken } from './api'
 import { reportHttpResponse, reportNetworkFailure } from './offline/connectivity'
+import { isGatewayError, WAKE_FRIENDLY_ERROR } from './serverWake'
 
 export interface FileMeta {
   id: string
@@ -42,7 +43,7 @@ export const filesApi = {
         clearSession('expired')
         if (!['/login', '/register'].includes(window.location.pathname)) window.location.assign('/login')
       }
-      throw new ApiError(res.status, res.status === 404 ? 'That recording is no longer available.' : `Request failed (${res.status})`)
+      throw new ApiError(res.status, res.status === 404 ? 'That recording is no longer available.' : isGatewayError(res.status) ? WAKE_FRIENDLY_ERROR : `Request failed (${res.status})`)
     }
     return res.blob()
   },

@@ -150,7 +150,8 @@ describe('api request headers', () => {
   it('reports a rejected fetch as offline and any HTTP response as online', async () => {
     resetConnectivityForTests()
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    await expect(api('/status')).rejects.toMatchObject({
+    // POST: a GET would be retried after the wake-up check (see server-wake.test.tsx).
+    await expect(api('/status', { method: 'POST', body: {} })).rejects.toMatchObject({
       status: 0,
       message: 'Cannot reach the server. Please check your connection.',
     })
