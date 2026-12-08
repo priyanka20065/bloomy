@@ -1,4 +1,4 @@
-﻿# Netlify: base directory = frontend, build command = npm run build, publish directory = dist
+# Netlify: base directory = frontend, build command = npm run build, publish directory = dist
 # API calls are proxied to the Render backend.
 [build]
   command = "npm run build"
