@@ -3,6 +3,7 @@ services:
   - type: web
     name: bloomly-backend
     runtime: docker
+    plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
@@ -27,4 +28,5 @@ services:
         value: gemini-3.5-flash
       - key: AI_API_KEY
         sync: false
+
 
