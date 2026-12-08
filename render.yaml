@@ -1,4 +1,4 @@
-﻿# Render Blueprint. Create a "Blueprint" from this repo and fill in the secrets marked sync:false.
+# Render Blueprint. Create a "Blueprint" from this repo and fill in the secrets marked sync:false.
 services:
   - type: web
     name: bloomly-backend
@@ -20,8 +20,8 @@ services:
         sync: false
       - key: FILES_KEY       # base64 of exactly 32 random bytes
         sync: false
-      - key: CORS_ORIGINS    # your frontend https origin
-        sync: false
+      - key: CORS_ORIGINS
+        value: https://bloomy-1.netlify.app
       - key: AI_PROVIDER
         value: gemini
       - key: AI_MODEL
