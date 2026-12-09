@@ -5,6 +5,7 @@ import com.bloomly.domain.AppUser;
 import com.bloomly.domain.Attachment;
 import com.bloomly.domain.AttachmentMeta;
 import com.bloomly.domain.AttachmentRepository;
+import com.bloomly.files.AttachmentStorage;
 import com.bloomly.files.FileCrypto;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -112,6 +113,7 @@ public class PartnerController {
     private final ObjectMapper mapper;
     private final AttachmentRepository attachments;
     private final FileCrypto crypto;
+    private final AttachmentStorage storage;
 
     public PartnerController(UserRepository users, RecRepository recs, PartnerInviteRepository invites,
                              PartnerLinkRepository links, PartnerShareRepository shares,
@@ -120,7 +122,8 @@ public class PartnerController {
                              @Qualifier("partnerMessageLimiter") ScanRateLimiter messageLimiter,
                              PushSubscriptionRepository subscriptions, PushOccurrenceRepository occurrences,
                              WebPushSender sender, ObjectMapper mapper,
-                             AttachmentRepository attachments, FileCrypto crypto) {
+                             AttachmentRepository attachments, FileCrypto crypto, AttachmentStorage storage) {
+        this.storage = storage;
         this.attachments = attachments;
         this.crypto = crypto;
         this.users = users;
@@ -568,7 +571,7 @@ public class PartnerController {
         PartnerLink link = linkOf(me);
         if (!messages.existsByLinkIdAndAttachmentId(link.getId(), id)) throw status(HttpStatus.NOT_FOUND, "File not found");
         Attachment a = attachments.findById(id).orElseThrow(() -> status(HttpStatus.NOT_FOUND, "File not found"));
-        byte[] plain = crypto.decrypt(a.getId(), a.getIv(), a.getData());
+        byte[] plain = crypto.decrypt(a.getId(), a.getIv(), storage.read(a));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(a.getContentType()))
                 .cacheControl(CacheControl.noStore())

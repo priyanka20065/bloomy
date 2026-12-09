@@ -17,11 +17,11 @@ public class PartnerCleanup {
     private final PartnerLinkRepository links;
     private final PartnerShareRepository shares;
     private final PartnerMessageRepository messages;
-    private final com.bloomly.domain.AttachmentRepository attachments;
+    private final com.bloomly.files.AttachmentStorage attachments;
 
     public PartnerCleanup(PartnerInviteRepository invites, PartnerLinkRepository links,
                           PartnerShareRepository shares, PartnerMessageRepository messages,
-                          com.bloomly.domain.AttachmentRepository attachments) {
+                          com.bloomly.files.AttachmentStorage attachments) {
         this.attachments = attachments;
         this.invites = invites;
         this.links = links;

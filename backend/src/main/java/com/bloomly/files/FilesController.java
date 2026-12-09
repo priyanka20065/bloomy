@@ -32,11 +32,13 @@ public class FilesController {
     }
     private final AttachmentRepository repo;
     private final FileCrypto crypto;
+    private final AttachmentStorage storage;
     private final long quota;
-    public FilesController(AttachmentRepository repo, FileCrypto crypto,
+    public FilesController(AttachmentRepository repo, FileCrypto crypto, AttachmentStorage storage,
                            @Value("${bloomly.files.quota-bytes:262144000}") long quota) {
         this.repo = repo;
         this.crypto = crypto;
+        this.storage = storage;
         this.quota = quota;
     }
     private static UUID uid(Authentication auth) {
@@ -66,8 +68,13 @@ public class FilesController {
         a.setSha256(sha256(plain));
         byte[] iv = crypto.newIv();
         a.setIv(iv);
-        a.setData(crypto.encrypt(a.getId(), iv, plain));
-        repo.save(a);
+        storage.store(a, crypto.encrypt(a.getId(), iv, plain)); // 503 storage_unavailable, nothing saved, when R2 rejects it
+        try {
+            repo.save(a);
+        } catch (RuntimeException e) {
+            storage.discard(a);
+            throw e;
+        }
         return new FileView(a.getId(), purpose, type, a.getSizeBytes(), a.getOriginalName(), a.getCreatedAt());
     }
     @GetMapping
@@ -81,7 +88,7 @@ public class FilesController {
     @GetMapping("/{id}")
     public ResponseEntity<byte[]> download(Authentication auth, @PathVariable UUID id) {
         Attachment a = repo.findByIdAndUserId(id, uid(auth)).orElseThrow(FilesController::notFound);
-        byte[] plain = crypto.decrypt(a.getId(), a.getIv(), a.getData());
+        byte[] plain = crypto.decrypt(a.getId(), a.getIv(), storage.read(a));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(a.getContentType()))
                 .cacheControl(CacheControl.noStore())
@@ -93,7 +100,7 @@ public class FilesController {
     @org.springframework.transaction.annotation.Transactional
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Authentication auth, @PathVariable UUID id) {
-        if (repo.deleteOwned(id, uid(auth)) == 0) throw notFound();
+        if (storage.deleteOwned(id, uid(auth)) == 0) throw notFound();
     }
     private static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found");

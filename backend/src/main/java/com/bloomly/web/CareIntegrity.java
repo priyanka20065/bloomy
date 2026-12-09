@@ -4,6 +4,9 @@ import com.bloomly.domain.AttachmentMeta;
 import com.bloomly.domain.AttachmentRepository;
 import com.bloomly.domain.Rec;
 import com.bloomly.domain.RecRepository;
+import com.bloomly.files.AttachmentStorage;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,14 +43,33 @@ public class CareIntegrity {
     private final RecRepository records;
     private final AttachmentRepository attachments;
     private final Clock clock;
+    /** Absent in repository-only slice tests; then vault files are deleted straight from the table. */
+    private final ObjectProvider<AttachmentStorage> storage;
 
     public CareIntegrity(
             RecRepository records,
             AttachmentRepository attachments,
             Clock clock) {
+        this(records, attachments, clock, null);
+    }
+
+    @Autowired
+    public CareIntegrity(
+            RecRepository records,
+            AttachmentRepository attachments,
+            Clock clock,
+            ObjectProvider<AttachmentStorage> storage) {
         this.records = records;
         this.attachments = attachments;
         this.clock = clock;
+        this.storage = storage;
+    }
+
+    /** Deletes one owned file row, and its R2 object after commit when storage is available. */
+    private void deleteOwnedFile(UUID fileId, UUID userId) {
+        AttachmentStorage s = storage == null ? null : storage.getIfAvailable();
+        if (s != null) s.deleteOwned(fileId, userId);
+        else attachments.deleteOwned(fileId, userId);
     }
 
     /**
@@ -123,7 +145,7 @@ public class CareIntegrity {
         records.delete(record);
         linkedFileIds.stream()
                 .filter(fileId -> !referencedByOtherItems.contains(fileId))
-                .forEach(fileId -> attachments.deleteOwned(fileId, userId));
+                .forEach(fileId -> deleteOwnedFile(fileId, userId));
     }
 
     private static Set<UUID> vaultFileIds(Rec record) {

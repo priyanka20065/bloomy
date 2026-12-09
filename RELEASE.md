@@ -21,6 +21,11 @@ The `prod` profile has no secret defaults. If `JWT_SECRET`, `FILES_KEY` or `DB_P
 | `AI_MODEL` | No | empty | Blank uses the provider default. For Gemini this is an ordered, comma-separated list (default `gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite`); the next model is tried on 404, 429, 500, 503, a timeout or an empty reply, and the chain stays under 25 s. |
 | `AI_BASE_URL` | No | empty | Optional override. |
 | `AI_TRANSCRIBE_MODEL` | No | empty | Blank uses the provider default. |
+| `R2_ENDPOINT` | No | empty | Cloudflare R2 S3 endpoint, `https://<accountid>.r2.cloudflarestorage.com`. File bytes go to R2 only when `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` are all set. Otherwise they stay in the database. |
+| `R2_BUCKET` | No | empty | R2 bucket name. |
+| `R2_ACCESS_KEY_ID` | No | empty | R2 API token access key id. Server-side only, never logged. |
+| `R2_SECRET_ACCESS_KEY` | No | empty | R2 API token secret. Server-side only, never logged. |
+| `R2_REGION` | No | `auto` | Signing region. Keep `auto` for R2. |
 | `SPRING_PROFILES_ACTIVE` | Yes | none | Set to `prod`. |
 
 Back up `JWT_SECRET` and `FILES_KEY` in a secrets manager. Do not commit them or put them in logs.
@@ -98,6 +103,8 @@ pg_dump -h localhost -U bloomly -Fc -f ("bloomly-{0}.dump" -f (Get-Date -Format 
 ```
 
 Uploaded files are stored encrypted with `FILES_KEY`. Back up the file store together with the database, and keep the matching `FILES_KEY`.
+
+With the four `R2_*` variables set, new files are encrypted and then uploaded to the R2 bucket (object key `files/<userId>/<attachmentId>`); the database keeps only metadata. A background job (every 2 minutes, 20 rows per pass, `bloomly.files.migrate=false` turns it off) moves older files that are still in the database to R2. On the first start after this release the backend runs `ALTER TABLE attachment ALTER COLUMN data DROP NOT NULL` once on PostgreSQL (harmless to repeat) so R2 rows can have no bytes in the table. Back up the R2 bucket together with the database. If R2 is switched off again, files already moved to R2 answer 503 `storage_unavailable` until R2 is configured again.
 
 To restore: `pg_restore -h localhost -U bloomly -d bloomly --clean --if-exists <dump file>`.
 

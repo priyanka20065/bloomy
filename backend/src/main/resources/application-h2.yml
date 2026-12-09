@@ -7,3 +7,5 @@ spring:
 bloomly:
   push:
     job-enabled: false
+  files:
+    migrate: false

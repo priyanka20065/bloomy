@@ -53,3 +53,12 @@ bloomly:
     # Changing the key makes every previously stored file unreadable.
     key: ${FILES_KEY:Ymxvb21seS1kZXYtb25seS1maWxlcy1rZXktMzJiISE=}
     quota-bytes: 262144000
+    # Move rows that still keep their bytes in the database to R2 (every 2 minutes, 20 rows). Only runs when R2 is enabled.
+    migrate: true
+    # Cloudflare R2 (S3 API). Used only when endpoint, bucket and both keys are set; otherwise bytes stay in the database.
+    r2:
+      endpoint: ${R2_ENDPOINT:}
+      bucket: ${R2_BUCKET:}
+      access-key-id: ${R2_ACCESS_KEY_ID:}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+      region: ${R2_REGION:auto}

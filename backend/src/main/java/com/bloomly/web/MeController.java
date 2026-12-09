@@ -25,6 +25,7 @@ public class MeController {
     private final RecRepository records;
     private final ObjectMapper mapper;
     private final AttachmentRepository attachments;
+    private final com.bloomly.files.AttachmentStorage attachmentStorage;
 
     private final com.bloomly.domain.FeedbackRepository feedback;
     private final com.bloomly.domain.PushSubscriptionRepository pushSubscriptions;
@@ -35,7 +36,9 @@ public class MeController {
                         com.bloomly.domain.FeedbackRepository feedback,
                         com.bloomly.domain.PushSubscriptionRepository pushSubscriptions,
                         com.bloomly.domain.PushOccurrenceRepository pushOccurrences,
-                        PartnerCleanup partnerCleanup) {
+                        PartnerCleanup partnerCleanup,
+                        com.bloomly.files.AttachmentStorage attachmentStorage) {
+        this.attachmentStorage = attachmentStorage;
         this.partnerCleanup = partnerCleanup;
         this.pushSubscriptions = pushSubscriptions;
         this.pushOccurrences = pushOccurrences;
@@ -112,7 +115,7 @@ public class MeController {
         UUID id = uid(auth);
         partnerCleanup.removeAllFor(id);
         records.deleteAllByUser(id);
-        attachments.deleteAllByUser(id);
+        attachmentStorage.deleteAllByUser(id);
         feedback.deleteAllByUser(id);
         pushOccurrences.deleteAllByUser(id);
         pushSubscriptions.deleteAllByUser(id);

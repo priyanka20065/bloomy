@@ -34,8 +34,11 @@ public class Attachment {
     @Column(nullable = false, length = 12)
     private byte[] iv;
     @JdbcTypeCode(SqlTypes.LONGVARBINARY)
-    @Column(nullable = false, columnDefinition = "bytea") // bytea on Postgres and on H2 in PostgreSQL mode (H2 rejects BLOB there)
+    @Column(columnDefinition = "bytea") // bytea on Postgres and on H2 in PostgreSQL mode (H2 rejects BLOB there)
     private byte[] data;
+    /** Object key (files/&lt;userId&gt;/&lt;id&gt;) when the ciphertext lives in R2; then {@code data} is null. */
+    @Column(length = 200)
+    private String storageKey;
     public UUID getId() { return id; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
@@ -54,4 +57,6 @@ public class Attachment {
     public void setIv(byte[] iv) { this.iv = iv; }
     public byte[] getData() { return data; }
     public void setData(byte[] data) { this.data = data; }
+    public String getStorageKey() { return storageKey; }
+    public void setStorageKey(String storageKey) { this.storageKey = storageKey; }
 }
