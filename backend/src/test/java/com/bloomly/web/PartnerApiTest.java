@@ -63,7 +63,12 @@ class PartnerApiTest {
             case "DELETE" -> delete(url);
             default -> get(url);
         };
-        if (who != null) b.header("Authorization", "Bearer " + who.token());
+        if (who != null) {
+            b.header("Authorization", "Bearer " + who.token());
+            if (PartnerUnlockTestSupport.needsUnlock(url)) {
+                b.header(PartnerLockService.HEADER, PartnerUnlockTestSupport.token(mvc, json, who.token()));
+            }
+        }
         if (body != null) b.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return mvc.perform(b).andReturn();
     }

@@ -1,13 +1,21 @@
+/**
+ * Partner screens (home, shared detail, Messages, Settings) against a fake server. The lock gate has its own
+ * tests in partner-lock.test.tsx; here the area is already unlocked.
+ */
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../components/ui/Toast'
 import { AuthProvider } from '../lib/auth'
 import { todayISO } from '../lib/dates'
+import { clearUnlock, setUnlock } from '../lib/partnerLock'
 import { HubTiles } from '../pages/HubPage'
 import { Partner } from '../pages/Partner'
+import { PartnerMessagesScreen } from '../pages/PartnerMessagesScreen'
+import { PartnerSettings } from '../pages/PartnerSettings'
+import { PartnerShared } from '../pages/PartnerShared'
 
 const TODAY = todayISO()
 const NO_SHARE = { mood: false, moodNotes: false, cycle: false, water: false, steps: false, tasks: false }
@@ -17,6 +25,7 @@ interface Call {
   path: string
   query: URLSearchParams
   body: any
+  headers: Record<string, string>
 }
 
 interface Server {
@@ -37,7 +46,7 @@ function fakeServer(state: any, extra: Partial<Server> = {}): Server {
       const method = init?.method ?? 'GET'
       const path = u.pathname.replace(/^\/api/, '')
       const body = init?.body ? JSON.parse(String(init.body)) : null
-      s.calls.push({ method, path, query: u.searchParams, body })
+      s.calls.push({ method, path, query: u.searchParams, body, headers: (init?.headers ?? {}) as Record<string, string> })
       const key = `${method} ${path}`
       if (s.fail[key]) return json({ error: s.fail[key].error }, s.fail[key].status)
       if (path === '/me') return json(JSON.parse(localStorage.getItem('bloomly.user') ?? '{}'))
@@ -58,6 +67,9 @@ function fakeServer(state: any, extra: Partial<Server> = {}): Server {
         s.state = { ...s.state, myShare: body }
         return json(body)
       }
+      if (key === 'PUT /partner/theme') return json(body)
+      if (key === 'POST /partner/lock/lock') return new Response(null, { status: 204 })
+      if (key === 'POST /partner/lock/change') return json({ token: 'new-token', expiresAt: '2999-01-01T00:00:00Z' })
       if (key === 'GET /partner/view') return json(s.view)
       if (key === 'POST /partner/tasks') return json({ id: 't-new', type: 'task', clientId: 'c', date: body.date ?? null, data: { ...body.data, addedBy: 'partner' }, createdAt: '', updatedAt: '' }, 201)
       if (method === 'PATCH' && path.startsWith('/partner/tasks/')) return json({ id: 'x', type: 'task', clientId: 'c', date: null, data: {}, createdAt: '', updatedAt: '' })
@@ -92,11 +104,20 @@ function signIn(sex?: string) {
   localStorage.setItem('bloomly.user', JSON.stringify({ id: '1', email: 'e@b.co', name: 'Elena', profile: { onboardingCompleted: true, ...(sex ? { sex } : {}) } }))
 }
 
-function mount(ui: ReactElement = <Partner />) {
+function mount(path = '/life/partner', ui?: ReactElement) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
-        <ToastProvider>{ui}</ToastProvider>
+        <ToastProvider>
+          {ui ?? (
+            <Routes>
+              <Route path="/life/partner" element={<Partner />} />
+              <Route path="/life/partner/view/:category" element={<PartnerShared />} />
+              <Route path="/life/partner/messages" element={<PartnerMessagesScreen />} />
+              <Route path="/life/partner/settings" element={<PartnerSettings />} />
+            </Routes>
+          )}
+        </ToastProvider>
       </AuthProvider>
     </MemoryRouter>,
   )
@@ -113,14 +134,18 @@ const task = (id: string, title: string, data: Record<string, unknown> = {}) => 
   updatedAt: '2030-01-01T00:00:00Z',
 })
 
-beforeEach(() => signIn())
+beforeEach(() => {
+  signIn()
+  setUnlock({ token: 'unlock-1', expiresAt: '2999-01-01T00:00:00Z' })
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  clearUnlock()
   localStorage.clear()
 })
 
-describe('Partner page: linking', () => {
+describe('Partner home: linking', () => {
   it('creates and shows an invite code with copy, and states the privacy line', async () => {
     fakeServer({ linked: false })
     const user = mount()
@@ -155,15 +180,15 @@ describe('Partner page: linking', () => {
     expect(server.calls.find((c) => c.path === '/partner/accept')?.body).toEqual({ code: 'abcd2345' })
     delete server.fail['POST /partner/accept']
     await user.click(screen.getByRole('button', { name: 'Link up' }))
-    expect(await screen.findByText('Sam')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'What I share' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sam' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Settings/ })).toBeTruthy()
   })
 })
 
-describe('Partner page: sharing and unlinking', () => {
+describe('Partner settings: sharing and unlinking', () => {
   it('sends all six switches on change and keeps Mood notes disabled until Mood is on', async () => {
     const server = fakeServer(linked({ myShare: { ...NO_SHARE } }))
-    const user = mount()
+    const user = mount('/life/partner/settings')
     const notes = await screen.findByRole('switch', { name: 'Mood notes' })
     expect((notes as HTMLButtonElement).disabled).toBe(true)
     await user.click(screen.getByRole('switch', { name: 'Water' }))
@@ -179,20 +204,20 @@ describe('Partner page: sharing and unlinking', () => {
   it('hides the cycle switch for a male profile and shows it otherwise', async () => {
     signIn('male')
     fakeServer(linked())
-    mount()
+    mount('/life/partner/settings')
     await screen.findByRole('switch', { name: 'Water' })
     expect(screen.queryByRole('switch', { name: 'Period and cycle' })).toBeNull()
   })
 
   it('shows the cycle switch for other profiles', async () => {
     fakeServer(linked())
-    mount()
+    mount('/life/partner/settings')
     expect(await screen.findByRole('switch', { name: 'Period and cycle' })).toBeTruthy()
   })
 
   it('asks before unlinking, and only unlinks on confirm', async () => {
     const server = fakeServer(linked())
-    const user = mount()
+    const user = mount('/life/partner/settings')
     await user.click(await screen.findByRole('button', { name: 'Unlink' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(server.calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -205,22 +230,28 @@ describe('Partner page: sharing and unlinking', () => {
   })
 })
 
-describe('Partner page: what the partner shares', () => {
-  it('draws only the shared categories', async () => {
+describe('Partner home and shared detail: what the partner shares', () => {
+  it('lists only the shared categories with a summary, and opens the detail page', async () => {
     fakeServer(linked({ theirShare: { ...NO_SHARE, mood: true, water: true } }), {
       view: {
         mood: [{ date: TODAY, time: '08:30', mood: 'happy', score: 5 }],
         water: { goalMl: 2000, days: [{ date: TODAY, ml: 500 }] },
       },
     })
-    mount()
-    const card = await screen.findByRole('region', { name: 'Today with Sam' })
-    await within(card).findByText('Happy')
-    expect(within(card).getByText('500 of 2000 ml')).toBeTruthy()
-    expect(within(card).getByRole('progressbar', { name: /water/i }).getAttribute('aria-valuenow')).toBe('25')
-    expect(within(card).queryByText('Steps')).toBeNull()
-    expect(within(card).queryByText('Period and cycle')).toBeNull()
-    expect(screen.queryByRole('heading', { name: /tasks/i })).toBeNull()
+    const user = mount()
+    const moodRow = await screen.findByRole('link', { name: /Mood/ })
+    expect(moodRow.getAttribute('href')).toBe('/life/partner/view/mood')
+    await waitFor(() => expect(moodRow.textContent).toContain('Feeling happy'))
+    expect(moodRow.textContent).toContain('8:30')
+    const waterRow = screen.getByRole('link', { name: /Water/ })
+    await waitFor(() => expect(waterRow.textContent).toContain('500 of 2,000 ml'))
+    expect(screen.queryByRole('link', { name: /Steps/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Period and cycle/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Tasks/ })).toBeNull()
+    await user.click(waterRow)
+    expect(await screen.findByText('500 of 2000 ml')).toBeTruthy()
+    expect(screen.getAllByRole('progressbar', { name: /water/i })[0].getAttribute('aria-valuenow')).toBe('25')
+    expect(screen.getAllByRole('progressbar')).toHaveLength(7)
   })
 
   it('shows mood notes only when the view carries them, and cycle status from the shared dates', async () => {
@@ -233,23 +264,36 @@ describe('Partner page: what the partner shares', () => {
         cycle: { lastPeriodStart: iso, cycleLength: 28, periodLength: 5, periods: [], logs: [] },
       },
     })
-    mount()
+    const user = mount()
+    const cycleRow = await screen.findByRole('link', { name: /Period and cycle/ })
+    await waitFor(() => expect(cycleRow.textContent).toContain('Day 3 of period'))
+    await user.click(screen.getByRole('link', { name: /Mood/ }))
     expect(await screen.findByText('Slow morning')).toBeTruthy()
-    expect(screen.getByText('Period day 3')).toBeTruthy()
   })
 
-  it('tells the person when nothing is shared, without a placeholder per category', async () => {
+  it('shows the cycle status on the cycle detail page', async () => {
+    const start = new Date()
+    start.setDate(start.getDate() - 2)
+    const iso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
+    fakeServer(linked({ theirShare: { ...NO_SHARE, cycle: true } }), {
+      view: { cycle: { lastPeriodStart: iso, cycleLength: 28, periodLength: 5, periods: [], logs: [] } },
+    })
+    mount('/life/partner/view/cycle')
+    expect(await screen.findByText('Period day 3')).toBeTruthy()
+  })
+
+  it('tells the person when nothing is shared, without a row per category or a view request', async () => {
     const server = fakeServer(linked())
     mount()
     expect(await screen.findByText(/has not shared anything with you yet/)).toBeTruthy()
     expect(server.calls.some((c) => c.path === '/partner/view')).toBe(false)
   })
 
-  it('keeps the partner’s own tasks read-only and lets me change the ones I added', async () => {
+  it('keeps the partner own tasks read-only and lets me change the ones I added', async () => {
     const server = fakeServer(linked({ theirShare: { ...NO_SHARE, tasks: true } }), {
       view: { tasks: [task('own-1', 'Their errand'), task('mine-1', 'Buy flowers', { addedBy: 'partner' })] },
     })
-    const user = mount()
+    const user = mount('/life/partner/view/tasks')
     expect(await screen.findByText('Their errand')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Edit Their errand' })).toBeNull()
     expect((screen.getByRole('button', { name: 'Complete Their errand' }) as HTMLButtonElement).disabled).toBe(true)
@@ -265,7 +309,7 @@ describe('Partner page: what the partner shares', () => {
     const server = fakeServer(linked({ theirShare: { ...NO_SHARE, tasks: true } }), {
       view: { tasks: [task('mine-1', 'Buy flowers', { addedBy: 'partner' })] },
     })
-    const user = mount()
+    const user = mount('/life/partner/view/tasks')
     await user.type(await screen.findByLabelText('Add a task'), 'Book a table')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(server.calls.find((c) => c.method === 'POST' && c.path === '/partner/tasks')).toBeTruthy())
@@ -278,14 +322,25 @@ describe('Partner page: what the partner shares', () => {
     if (confirm) await user.click(confirm)
     await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === '/partner/tasks/mine-1')).toBe(true))
   })
+
+  it('sends the unlock header on every partner call', async () => {
+    const server = fakeServer(linked({ theirShare: { ...NO_SHARE, water: true } }), {
+      view: { water: { goalMl: 2000, days: [] } },
+    })
+    mount()
+    await screen.findByRole('link', { name: /Water/ })
+    const partnerCalls = server.calls.filter((c) => c.path.startsWith('/partner'))
+    expect(partnerCalls.length).toBeGreaterThan(1)
+    for (const c of partnerCalls) expect(c.headers['X-Partner-Unlock']).toBe('unlock-1')
+  })
 })
 
-describe('Partner page: messages', () => {
+describe('Partner messages screen', () => {
   it('lists messages, marks them read, sends a message with a live count', async () => {
     const server = fakeServer(linked(), {
       messages: [{ id: 'm0', mine: false, text: 'Hi there', createdAt: '2030-01-01T09:00:00Z', readAt: null }],
     })
-    const user = mount()
+    const user = mount('/life/partner/messages')
     expect(await screen.findByText('Hi there')).toBeTruthy()
     await waitFor(() => expect(server.calls.some((c) => c.path === '/partner/messages/read')).toBe(true))
     expect(screen.getByText('1000 characters left')).toBeTruthy()
@@ -303,7 +358,7 @@ describe('Partner page: messages', () => {
       messages: [{ id: 'm0', mine: false, text: 'First', createdAt: '2030-01-01T09:00:00Z', readAt: null }],
     })
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    mount()
+    mount('/life/partner/messages')
     expect(await screen.findByText('First')).toBeTruthy()
     server.messages.push({ id: 'm1', mine: false, text: 'Second', createdAt: '2030-01-01T09:05:00Z', readAt: null })
     await act(async () => {
@@ -322,20 +377,23 @@ describe('Partner page: messages', () => {
     hidden.mockRestore()
   })
 
-  it('shows the server error when a message cannot be sent', async () => {
+  it('shows the server error and a Try again button when a message cannot be sent', async () => {
     const server = fakeServer(linked())
-    const user = mount()
+    const user = mount('/life/partner/messages')
     server.fail['POST /partner/messages'] = { status: 429, error: 'Too many messages. Try again later.' }
     await user.type(await screen.findByLabelText('Message to Sam'), 'Hello')
     await user.click(screen.getByRole('button', { name: 'Send' }))
     expect(await screen.findByText('Too many messages. Try again later.')).toBeTruthy()
+    delete server.fail['POST /partner/messages']
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Hello', { selector: 'p' })).toBeTruthy()
   })
 })
 
 describe('Partner tile', () => {
   it('shows the unread count on the My Life tile', async () => {
     fakeServer(linked({ unread: 3 }))
-    mount(<HubTiles tab="life" />)
+    mount('/', <HubTiles tab="life" />)
     const tile = await screen.findByRole('link', { name: /Partner/ })
     await waitFor(() => expect(tile.textContent).toMatch(/3 new/))
     expect(tile.getAttribute('href')).toBe('/life/partner')
@@ -343,9 +401,19 @@ describe('Partner tile', () => {
 
   it('shows no badge when there is nothing unread', async () => {
     const server = fakeServer(linked({ unread: 0 }))
-    mount(<HubTiles tab="life" />)
+    mount('/', <HubTiles tab="life" />)
     const tile = await screen.findByRole('link', { name: /Partner/ })
     await waitFor(() => expect(server.calls.some((c) => c.path === '/partner')).toBe(true))
     expect(tile.textContent).not.toMatch(/new/i)
+  })
+
+  it('shows no count and asks nothing while the Partner area is locked', async () => {
+    const server = fakeServer(linked({ unread: 3 }))
+    clearUnlock()
+    mount('/', <HubTiles tab="life" />)
+    const tile = await screen.findByRole('link', { name: /Partner/ })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(tile.textContent).not.toMatch(/new/i)
+    expect(server.calls.some((c) => c.path === '/partner')).toBe(false)
   })
 })

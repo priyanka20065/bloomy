@@ -152,11 +152,13 @@ export async function api<T = unknown>(
           ? WAKE_FRIENDLY_ERROR
           : `Request failed (${res.status})`
     // Expired/invalid session: clear it and go to login. Auth endpoints report bad credentials as 401 themselves.
-    if (res.status === 401 && !path.startsWith('/auth/')) {
+    const code = json && typeof json === 'object' && typeof (json as { code?: unknown }).code === 'string' ? (json as { code: string }).code : undefined
+    // A wrong Partner or account password on the lock endpoints is also a 401, but the session is fine.
+    const wrongPassword = path.startsWith('/partner/lock') && (code === 'wrong_partner_password' || code === 'wrong_account_password')
+    if (res.status === 401 && !path.startsWith('/auth/') && !wrongPassword) {
       clearSession('expired')
       if (!['/login', '/register'].includes(window.location.pathname)) window.location.assign('/login')
     }
-    const code = json && typeof json === 'object' && typeof (json as { code?: unknown }).code === 'string' ? (json as { code: string }).code : undefined
     throw new ApiError(res.status, msg, code)
   }
   if (options.expectedStatus !== undefined && res.status !== options.expectedStatus) {

@@ -31,15 +31,17 @@ public class MeController {
     private final com.bloomly.domain.PushSubscriptionRepository pushSubscriptions;
     private final com.bloomly.domain.PushOccurrenceRepository pushOccurrences;
     private final PartnerCleanup partnerCleanup;
+    private final PartnerLockService partnerLock;
 
     public MeController(UserRepository users, RecRepository records, ObjectMapper mapper, AttachmentRepository attachments,
                         com.bloomly.domain.FeedbackRepository feedback,
                         com.bloomly.domain.PushSubscriptionRepository pushSubscriptions,
                         com.bloomly.domain.PushOccurrenceRepository pushOccurrences,
-                        PartnerCleanup partnerCleanup,
+                        PartnerCleanup partnerCleanup, PartnerLockService partnerLock,
                         com.bloomly.files.AttachmentStorage attachmentStorage) {
         this.attachmentStorage = attachmentStorage;
         this.partnerCleanup = partnerCleanup;
+        this.partnerLock = partnerLock;
         this.pushSubscriptions = pushSubscriptions;
         this.pushOccurrences = pushOccurrences;
         this.attachments = attachments;
@@ -114,6 +116,7 @@ public class MeController {
     public void delete(Authentication auth) {
         UUID id = uid(auth);
         partnerCleanup.removeAllFor(id);
+        partnerLock.deleteAllFor(id);
         records.deleteAllByUser(id);
         attachmentStorage.deleteAllByUser(id);
         feedback.deleteAllByUser(id);

@@ -1,71 +1,61 @@
-/** Partner at /life/partner: link with one partner, choose what to share, see what they share, send messages. */
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { CareDialog } from '../components/care/CareDialog'
+/** Partner home at /life/partner: invite or link, then one row per shared category, Messages and Settings. */
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { InvitePanel } from '../components/partner/InvitePanel'
-import { PartnerMessages } from '../components/partner/PartnerMessages'
-import { PartnerToday } from '../components/partner/PartnerToday'
-import { ShareSwitches } from '../components/partner/ShareSwitches'
-import { Card, ErrorState, PillButton, Skeleton } from '../components/ui'
-import { useCycleFeatures } from '../lib/hooks/useCycleFeatures'
-import { partnerApi, withShare, type Invite, type PartnerState, type ShareKey } from '../lib/partner'
+import { BunnyAvatar, Card, ErrorState, Icon, Skeleton } from '../components/ui'
+import { cn } from '../lib/cn'
+import { usePartnerState, usePartnerView } from '../lib/hooks/usePartnerData'
+import { partnerApi, type Invite, type PartnerMessage } from '../lib/partner'
+import { listTime, messagePreview, sharedCategories, summaryFor } from '../lib/partnerSummary'
 
-type Linked = Extract<PartnerState, { linked: true }>
+function Row({ to, icon, title, summary, aside, badge }: { to: string; icon: string; title: string; summary?: ReactNode; aside?: ReactNode; badge?: ReactNode }) {
+  return (
+    <li>
+      <Link
+        to={to}
+        className="flex min-h-[56px] items-center gap-3 rounded-2xl px-3 py-2 hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span aria-hidden="true" className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary-container/60 text-on-primary-container">
+          <Icon name={icon} className="text-[22px]" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-label-lg text-label-lg text-on-surface">{title}</span>
+          {summary !== undefined && summary !== '' && <span className="truncate font-body-md text-body-md text-on-surface-variant">{summary}</span>}
+        </span>
+        <span className="flex flex-shrink-0 flex-col items-end gap-1">
+          {aside && <span className="font-body-sm text-body-sm text-on-surface-variant">{aside}</span>}
+          {badge}
+        </span>
+        <Icon name="chevron_right" className="flex-shrink-0 text-on-surface-variant" />
+      </Link>
+    </li>
+  )
+}
 
 export function Partner() {
-  const showCycle = useCycleFeatures()
-  const [state, setState] = useState<PartnerState | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [shareError, setShareError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
-  const [unlinking, setUnlinking] = useState(false)
-  const [unlinkError, setUnlinkError] = useState<string | null>(null)
-  const alive = useRef(true)
-
-  const load = useCallback(async () => {
-    setError(null)
-    try {
-      const s = await partnerApi.get()
-      if (alive.current) setState(s)
-    } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e.message : 'Something went wrong')
-    }
-  }, [])
+  const { state, setState, error, reload } = usePartnerState()
+  const linked = state !== null && state.linked ? state : null
+  const anyShared = linked !== null && Object.values(linked.theirShare).some(Boolean)
+  const { today, view, error: viewError, reload: reloadView } = usePartnerView(anyShared)
+  const [last, setLast] = useState<PartnerMessage | null | undefined>(undefined)
 
   useEffect(() => {
-    alive.current = true
-    void load()
+    if (!linked) return
+    let alive = true
+    partnerApi
+      .messages()
+      .then((list) => {
+        if (alive) setLast(list.length > 0 ? list[list.length - 1] : null)
+      })
+      .catch(() => {
+        if (alive) setLast(null)
+      })
     return () => {
-      alive.current = false
+      alive = false
     }
-  }, [load])
-
-  const changeShare = async (linked: Linked, key: ShareKey, on: boolean) => {
-    setSaving(true)
-    setShareError(null)
-    try {
-      const myShare = await partnerApi.saveShare(withShare(linked.myShare, key, on))
-      setState((s) => (s && s.linked ? { ...s, myShare } : s))
-    } catch (e) {
-      setShareError(e instanceof Error ? e.message : 'Your sharing choices were not saved.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const unlink = async () => {
-    setUnlinking(true)
-    setUnlinkError(null)
-    try {
-      await partnerApi.unlink()
-      setConfirming(false)
-      setState({ linked: false })
-    } catch (e) {
-      setUnlinkError(e instanceof Error ? e.message : 'Could not unlink.')
-    } finally {
-      setUnlinking(false)
-    }
-  }
+    // Only when the link appears: the Messages screen has the live list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked !== null])
 
   const header = (
     <div className="min-w-0">
@@ -78,7 +68,7 @@ export function Partner() {
     return (
       <>
         {header}
-        <ErrorState message="We could not load your partner details." onRetry={() => void load()} />
+        <ErrorState message="We could not load your partner details." onRetry={() => void reload()} />
       </>
     )
   }
@@ -93,63 +83,59 @@ export function Partner() {
       </>
     )
   }
-
   if (!state.linked) {
     return (
       <>
         {header}
-        <InvitePanel
-          invite={state.invite}
-          onInvite={(invite: Invite) => setState({ linked: false, invite })}
-          onLinked={(s) => setState(s)}
-        />
+        <InvitePanel invite={state.invite} onInvite={(invite: Invite) => setState({ linked: false, invite })} onLinked={(s) => setState(s)} />
       </>
     )
   }
 
   const name = state.partner.name
+  const categories = sharedCategories(state.theirShare)
   return (
     <>
-      {header}
-      <p className="font-body-lg text-body-lg text-on-surface">
-        Linked with <strong>{name}</strong>
-      </p>
-      <PartnerToday name={name} theirShare={state.theirShare} />
-      <PartnerMessages name={name} theme={state.myTheme} />
-      <ShareSwitches share={state.myShare} showCycle={showCycle} busy={saving} onChange={(k, on) => void changeShare(state, k, on)} />
-      {shareError && (
-        <p role="alert" className="font-body-sm text-body-sm text-error">
-          {shareError}
-        </p>
-      )}
-      <div>
-        <PillButton variant="ghost" onClick={() => setConfirming(true)}>
-          Unlink
-        </PillButton>
+      <div className="flex items-center gap-3">
+        <BunnyAvatar size="sm" alt="" />
+        <div className="min-w-0">
+          <h2 className="truncate font-headline-md text-headline-md text-on-surface">{name}</h2>
+          <p className="font-body-sm text-body-sm text-on-surface-variant">Linked with you</p>
+        </div>
       </div>
-      {confirming && (
-        <CareDialog
-          title={`Unlink from ${name}?`}
-          description="This removes the link, both people's sharing choices and all messages between you. It cannot be undone."
-          dialogRole="alertdialog"
-          onClose={() => setConfirming(false)}
-          pending={unlinking}
-          error={unlinkError}
-          showCloseButton={false}
-          actions={
-            <>
-              <PillButton variant="ghost" disabled={unlinking} onClick={() => setConfirming(false)} data-care-dialog-initial-focus>
-                Keep link
-              </PillButton>
-              <PillButton variant="dark" disabled={unlinking} onClick={() => void unlink()}>
-                {unlinking ? 'Unlinking…' : 'Unlink'}
-              </PillButton>
-            </>
-          }
-        >
-          <p className="font-body-md text-body-md text-on-surface-variant">You can link again later with a new code.</p>
-        </CareDialog>
-      )}
+      <Card as="section" aria-label={`With ${name}`} className="flex flex-col gap-1 p-2">
+        {categories.length === 0 && (
+          <p className="px-3 py-2 font-body-md text-body-md text-on-surface-variant">{name} has not shared anything with you yet.</p>
+        )}
+        {anyShared && viewError && !view && <ErrorState message={`We could not load what ${name} shares.`} onRetry={() => void reloadView()} />}
+        <ul className="flex flex-col">
+          {categories.map((c) => (
+            <Row
+              key={c.id}
+              to={`/life/partner/view/${c.id}`}
+              icon={c.icon}
+              title={c.title}
+              summary={view ? summaryFor(c.id, view, today) : viewError ? '' : 'Loading\u2026'}
+            />
+          ))}
+          <Row
+            to="/life/partner/messages"
+            icon="chat_bubble"
+            title="Messages"
+            summary={last === undefined ? 'Loading\u2026' : last === null ? 'No messages yet. Say hello.' : messagePreview(last)}
+            aside={last ? listTime(last.createdAt) : undefined}
+            badge={
+              state.unread > 0 ? (
+                <span className={cn('inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 font-label-sm text-label-sm text-on-primary')}>
+                  {state.unread}
+                  <span className="sr-only"> new</span>
+                </span>
+              ) : undefined
+            }
+          />
+          <Row to="/life/partner/settings" icon="settings" title="Settings" summary="What you share, background, password" />
+        </ul>
+      </Card>
     </>
   )
 }

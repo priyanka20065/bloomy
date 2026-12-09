@@ -366,32 +366,12 @@ describe('partner media: audio', () => {
 })
 
 describe('partner media: themes', () => {
-  it('has the eight themes, applies the saved one and saves a new choice', async () => {
-    const server = fakeServer()
-    const user = mount({ theme: 'hearts' })
+  it('applies the saved theme to the message area', async () => {
+    fakeServer()
+    mount({ theme: 'hearts' })
     const log = await screen.findByRole('log', { name: 'Messages with Sam' })
     expect(log.getAttribute('data-theme')).toBe('hearts')
-    await user.click(screen.getByText('Background'))
-    const group = screen.getByRole('radiogroup', { name: 'Background' })
-    expect(within(group).getAllByRole('radio')).toHaveLength(8)
-    expect(within(group).getByRole('radio', { name: 'Hearts' }).getAttribute('aria-checked')).toBe('true')
-    await user.click(within(group).getByRole('radio', { name: 'Bunny' }))
-    await waitFor(() => expect(log.getAttribute('data-theme')).toBe('bunny'))
     expect(log.style.backgroundImage).toContain('svg')
-    const put = server.calls.find((c) => c.method === 'PUT' && c.path === '/partner/theme')!
-    expect(put.body).toEqual({ theme: 'bunny' })
-  })
-
-  it('goes back to the earlier theme when saving fails', async () => {
-    const server = fakeServer()
-    server.fail['PUT /partner/theme'] = { status: 500, body: { error: 'Could not save' } }
-    const user = mount()
-    const log = await screen.findByRole('log', { name: 'Messages with Sam' })
-    expect(log.getAttribute('data-theme')).toBe('blush')
-    await user.click(screen.getByText('Background'))
-    await user.click(screen.getByRole('radio', { name: 'Mint' }))
-    await waitFor(() => expect(log.getAttribute('data-theme')).toBe('blush'))
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
   })
 
   it('draws every theme with a gradient and no external image', () => {

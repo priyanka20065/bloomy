@@ -99,6 +99,11 @@ public class ApiErrors {
         return ResponseEntity.status(e.status()).body(Map.of("error", e.getMessage(), "code", e.code()));
     }
 
+    @ExceptionHandler(PartnerLockException.class)
+    ResponseEntity<Map<String, Object>> partnerLock(PartnerLockException e) {
+        return ResponseEntity.status(e.status()).body(Map.of("error", e.getMessage(), "code", e.code()));
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<Map<String, Object>> tooLarge(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of("error", "That file is too large", "code", "image_too_large"));

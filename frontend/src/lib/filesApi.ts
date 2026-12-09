@@ -2,6 +2,7 @@ import { api, ApiError, clearSession, getToken } from './api'
 import { API_BASE } from './apiBase'
 import { reportHttpResponse, reportNetworkFailure } from './offline/connectivity'
 import { isGatewayError, WAKE_FRIENDLY_ERROR } from './serverWake'
+import { clearUnlock, unlockHeaders } from './partnerLock'
 
 export interface FileMeta {
   id: string
@@ -31,6 +32,8 @@ export const filesApi = {
     const headers: Record<string, string> = {}
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
+    // Partner files also need the Partner unlock header.
+    if (base.startsWith('/partner')) Object.assign(headers, unlockHeaders())
     let res: Response
     try {
       res = await fetch(`${API_BASE}${base}/${encodeURIComponent(id)}`, { headers, cache: 'no-store' })
@@ -40,6 +43,7 @@ export const filesApi = {
     }
     reportHttpResponse()
     if (!res.ok) {
+      if (res.status === 423 && base.startsWith('/partner')) clearUnlock()
       if (res.status === 401) {
         clearSession('expired')
         if (!['/login', '/register'].includes(window.location.pathname)) window.location.assign('/login')

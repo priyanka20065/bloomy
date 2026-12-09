@@ -152,6 +152,18 @@ export function findModule(tab: string, slug: string): ModuleDef | undefined {
   return HUBS[tab as HubDef['tab']]?.modules.find((m) => m.slug === slug)
 }
 
+const PARTNER_HOME = '/life/partner'
+const PARTNER_CATEGORY_TITLES: Readonly<Record<string, string>> = {
+  mood: 'Mood',
+  cycle: 'Period and cycle',
+  water: 'Water',
+  steps: 'Steps',
+  tasks: 'Tasks',
+}
+
+/** Full-height screens that hide the bottom navigation (the partner Messages screen). */
+export const isImmersiveRoute = (pathname: string): boolean => pathname.replace(/\/+$/, '') === '/life/partner/messages'
+
 /**
  * Title + whether to show a back button for the header, derived from the path. `backTo` is the back
  * target when it is not the path's first segment: /settings has no page, so Reminders goes back Home.
@@ -175,6 +187,14 @@ export function headerFor(
   if (tab === 'settings' && slug === 'feedback') return { title: 'Send feedback', back: true, backTo: '/' }
   // Cycle pages are not found for male profiles, so the title never names the Period Tracker.
   if (tab === 'health' && slug === 'period-tracker' && !cycleEnabled) return { title: 'Bloomly', back: true }
+  if (tab === 'life' && slug === 'partner') {
+    const [, , , sub, category] = pathname.split('/')
+    if (sub === 'messages') return { title: 'Messages', back: true, backTo: PARTNER_HOME }
+    if (sub === 'settings') return { title: 'Partner settings', back: true, backTo: PARTNER_HOME }
+    if (sub === 'view' && category && Object.prototype.hasOwnProperty.call(PARTNER_CATEGORY_TITLES, category)) {
+      return { title: PARTNER_CATEGORY_TITLES[category], back: true, backTo: PARTNER_HOME }
+    }
+  }
   if (slug) return { title: findModule(tab, slug)?.title ?? 'Bloomly', back: true }
   const item = NAV_ITEMS.find((n) => n.to === (tab ? `/${tab}` : '/'))
   return { title: item?.title ?? 'Bloomly', back: false }

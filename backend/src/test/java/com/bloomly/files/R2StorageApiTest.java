@@ -109,6 +109,9 @@ class R2StorageApiTest {
             default -> post(url);
         };
         b.header("Authorization", "Bearer " + u.token());
+        if (com.bloomly.web.PartnerUnlockTestSupport.needsUnlock(url)) {
+            b.header(com.bloomly.web.PartnerLockService.HEADER, com.bloomly.web.PartnerUnlockTestSupport.token(mvc, json, u.token()));
+        }
         if (body != null) b.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return mvc.perform(b).andReturn().getResponse().getStatus();
     }
@@ -179,7 +182,7 @@ class R2StorageApiTest {
     void partnerFilesAreServedFromTheStoreAndUnlinkAndAccountDeletionRemoveObjects() throws Exception {
         U a = register("Alice");
         U b = register("Bob");
-        String code = json.readTree(mvc.perform(post("/api/partner/invite").header("Authorization", "Bearer " + a.token()))
+        String code = json.readTree(mvc.perform(post("/api/partner/invite").header("Authorization", "Bearer " + a.token()).header(com.bloomly.web.PartnerLockService.HEADER, com.bloomly.web.PartnerUnlockTestSupport.token(mvc, json, a.token())))
                 .andReturn().getResponse().getContentAsString()).get("code").asText();
         assertEquals(200, status("POST", "/api/partner/accept", b, Map.of("code", code)));
 
@@ -187,7 +190,7 @@ class R2StorageApiTest {
         assertEquals(201, status("POST", "/api/partner/messages", a, Map.of("attachmentId", photo.toString())));
         String key = repo.findById(photo).orElseThrow().getStorageKey();
         assertNotNull(key);
-        MvcResult dl = mvc.perform(get("/api/partner/files/" + photo).header("Authorization", "Bearer " + b.token())).andReturn();
+        MvcResult dl = mvc.perform(get("/api/partner/files/" + photo).header("Authorization", "Bearer " + b.token()).header(com.bloomly.web.PartnerLockService.HEADER, com.bloomly.web.PartnerUnlockTestSupport.token(mvc, json, b.token()))).andReturn();
         assertEquals(200, dl.getResponse().getStatus());
         assertArrayEquals(JPEG, dl.getResponse().getContentAsByteArray());
 
@@ -212,7 +215,7 @@ class R2StorageApiTest {
     void partnerAccountDeletionRemovesMessageObjectsOfTheLink() throws Exception {
         U a = register("Ann");
         U b = register("Bo");
-        String code = json.readTree(mvc.perform(post("/api/partner/invite").header("Authorization", "Bearer " + a.token()))
+        String code = json.readTree(mvc.perform(post("/api/partner/invite").header("Authorization", "Bearer " + a.token()).header(com.bloomly.web.PartnerLockService.HEADER, com.bloomly.web.PartnerUnlockTestSupport.token(mvc, json, a.token())))
                 .andReturn().getResponse().getContentAsString()).get("code").asText();
         assertEquals(200, status("POST", "/api/partner/accept", b, Map.of("code", code)));
         UUID photo = uploadOk(b, "partner");

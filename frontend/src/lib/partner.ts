@@ -2,7 +2,7 @@
  * Partner sharing client: types, API calls and small pure helpers. Everything goes through the
  * shared `api()` client. Nothing here is stored on the device and nothing is logged.
  */
-import { api } from './api'
+import { partnerCall } from './partnerLock'
 import { cycleInfo } from './cycle'
 import { daysBetween, parseISO } from './dates'
 import type { RecordView } from './records'
@@ -71,22 +71,22 @@ export interface MessageAttachment {
 }
 
 export const partnerApi = {
-  get: () => api<PartnerState>('/partner'),
-  invite: () => api<Invite>('/partner/invite', { method: 'POST' }),
-  accept: (code: string) => api<PartnerState>('/partner/accept', { method: 'POST', body: { code: code.trim() } }),
-  unlink: () => api<void>('/partner', { method: 'DELETE' }),
-  saveShare: (share: Share) => api<Share>('/partner/share', { method: 'PUT', body: share }),
-  view: (from: string, to: string) => api<PartnerView>('/partner/view', { query: { from, to } }),
+  get: () => partnerCall<PartnerState>('/partner'),
+  invite: () => partnerCall<Invite>('/partner/invite', { method: 'POST' }),
+  accept: (code: string) => partnerCall<PartnerState>('/partner/accept', { method: 'POST', body: { code: code.trim() } }),
+  unlink: () => partnerCall<void>('/partner', { method: 'DELETE' }),
+  saveShare: (share: Share) => partnerCall<Share>('/partner/share', { method: 'PUT', body: share }),
+  view: (from: string, to: string) => partnerCall<PartnerView>('/partner/view', { query: { from, to } }),
   addTask: (date: string | null, data: TaskData) =>
-    api<RecordView<TaskData>>('/partner/tasks', { method: 'POST', body: date ? { date, data } : { data } }),
+    partnerCall<RecordView<TaskData>>('/partner/tasks', { method: 'POST', body: date ? { date, data } : { data } }),
   updateTask: (id: string, date: string | null, data: Record<string, unknown>) =>
-    api<RecordView<TaskData>>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { date, data } }),
-  removeTask: (id: string) => api<void>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  messages: (after?: string) => api<PartnerMessage[]>('/partner/messages', { query: { after } }),
+    partnerCall<RecordView<TaskData>>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { date, data } }),
+  removeTask: (id: string) => partnerCall<void>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  messages: (after?: string) => partnerCall<PartnerMessage[]>('/partner/messages', { query: { after } }),
   send: (text: string, attachment?: MessageAttachment) =>
-    api<PartnerMessage>('/partner/messages', { method: 'POST', body: { ...(text ? { text } : {}), ...attachment } }),
-  saveTheme: (theme: string) => api<{ theme: string }>('/partner/theme', { method: 'PUT', body: { theme } }),
-  markRead: () => api<{ marked: number }>('/partner/messages/read', { method: 'POST' }),
+    partnerCall<PartnerMessage>('/partner/messages', { method: 'POST', body: { ...(text ? { text } : {}), ...attachment } }),
+  saveTheme: (theme: string) => partnerCall<{ theme: string }>('/partner/theme', { method: 'PUT', body: { theme } }),
+  markRead: () => partnerCall<{ marked: number }>('/partner/messages/read', { method: 'POST' }),
 }
 
 /** The share a person had before they changed one switch. Notes always follow the mood switch. */

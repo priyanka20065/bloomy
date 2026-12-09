@@ -29,6 +29,20 @@ public class PartnerCleanup {
         this.messages = messages;
     }
 
+    /**
+     * Deletes every message of the user's current link and their attachments (including stored objects),
+     * keeping the link and the shares.
+     * @return true when a link existed.
+     */
+    @Transactional
+    public boolean removeMessagesFor(UUID user) {
+        PartnerLink link = links.findByUser(user).orElse(null);
+        if (link == null) return false;
+        attachments.deleteAllOfLinkMessages(link.getId());
+        messages.deleteAllByLink(link.getId());
+        return true;
+    }
+
     /** @return true when a link existed. */
     @Transactional
     public boolean removeAllFor(UUID user) {

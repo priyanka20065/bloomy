@@ -46,6 +46,10 @@ const Notes = lazy(() => import('./pages/Notes').then((m) => ({ default: m.Notes
 const Tasks = lazy(() => import('./pages/Tasks').then((m) => ({ default: m.Tasks })))
 const HabitGarden = lazy(() => import('./pages/HabitGarden').then((m) => ({ default: m.HabitGarden })))
 const Partner = lazy(() => import('./pages/Partner').then((m) => ({ default: m.Partner })))
+const PartnerShared = lazy(() => import('./pages/PartnerShared').then((m) => ({ default: m.PartnerShared })))
+const PartnerMessagesScreen = lazy(() => import('./pages/PartnerMessagesScreen').then((m) => ({ default: m.PartnerMessagesScreen })))
+const PartnerSettings = lazy(() => import('./pages/PartnerSettings').then((m) => ({ default: m.PartnerSettings })))
+const PartnerLockGate = lazy(() => import('./components/partner/PartnerLockGate').then((m) => ({ default: m.PartnerLockGate })))
 const Appointments = lazy(() => import('./pages/Appointments').then((m) => ({ default: m.Appointments })))
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })))
 const ModulePlaceholder = lazy(() => import('./pages/ModulePlaceholder').then((m) => ({ default: m.ModulePlaceholder })))
@@ -111,7 +115,12 @@ export function App() {
           <Route path="life/tasks" element={<Tasks />} />
           <Route path="life/habit-garden" element={<HabitGarden />} />
           <Route path="life/appointments" element={<Appointments />} />
-          <Route path="life/partner" element={<Partner />} />
+          <Route element={<PartnerLockGate />}>
+            <Route path="life/partner" element={<Partner />} />
+            <Route path="life/partner/view/:category" element={<PartnerShared />} />
+            <Route path="life/partner/messages" element={<PartnerMessagesScreen />} />
+            <Route path="life/partner/settings" element={<PartnerSettings />} />
+          </Route>
           <Route path="life/private-vault" element={<PrivateVault />} />
           <Route path="buddy/chat" element={<BuddyChat />} />
           <Route path="buddy/voice-assistant" element={<VoiceAssistant />} />

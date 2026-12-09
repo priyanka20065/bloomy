@@ -59,6 +59,9 @@ class PartnerMediaTest {
             default -> post(url);
         };
         b.header("Authorization", "Bearer " + u.token());
+        if (PartnerUnlockTestSupport.needsUnlock(url)) {
+            b.header(PartnerLockService.HEADER, PartnerUnlockTestSupport.token(mvc, json, u.token()));
+        }
         if (body != null) b.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return mvc.perform(b).andReturn();
     }

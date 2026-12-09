@@ -501,3 +501,5 @@ The app uploads its next 7 days of reminder instants and the server sends each d
 oute: /life/partner).
 
 Message attachments use the encrypted Files storage with purpose `partner` (images jpeg/png/webp and the recording audio types, 5 MB each, counted against the sender's quota). `POST /api/partner/messages` takes `{ text?, attachmentId?, durationSec? }`; `GET /api/partner/files/{id}` returns a file only to the two partners of the current link. `PUT /api/partner/theme {theme}` sets the caller's own background theme. Unlink and account deletion also remove the message files.
+
+Partner password: `/api/partner/lock` (`GET` status, `POST` set, `/unlock`, `/change`, `/reset` with the account password which deletes the link's messages and files, `/lock`). All other `/api/partner/**` endpoints need header `X-Partner-Unlock` (15-minute token, stored hashed) and return 423 `partner_locked` without it. Five failed attempts in 15 minutes give 429.

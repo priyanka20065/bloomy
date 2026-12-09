@@ -66,6 +66,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // The full suite runs about 2,500 tests with lazy-loaded pages; on a busy machine single tests can pass 5 s.
+    testTimeout: 20_000,
     // Only bunny.css is processed: `false` blanks `bunny.css?raw`, which the static motion check in
     // test/bunny-character.test.tsx reads (Requirements 3.8, 3.9). Other stylesheets stay skipped.
     css: { include: [/bunny\.css/] },

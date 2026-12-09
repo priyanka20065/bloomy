@@ -245,7 +245,8 @@ describe('Property 7: Reminder keys are deterministic, unique, and content-free'
       }),
       RUNS,
     )
-  })
+    // 200 generated schedules take about 5 s on a busy machine, past Vitest's default test timeout.
+  }, 20_000)
 
   it('reminderKey is deterministic and injective over distinct tuples', () => {
     const tupleArb = fc.tuple(

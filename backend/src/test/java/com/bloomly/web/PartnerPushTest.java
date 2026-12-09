@@ -49,6 +49,9 @@ class PartnerPushTest {
     private MvcResult send(String method, String url, String token, Object body) throws Exception {
         var b = "PUT".equals(method) ? put(url) : post(url);
         b.header("Authorization", "Bearer " + token);
+        if (PartnerUnlockTestSupport.needsUnlock(url)) {
+            b.header(PartnerLockService.HEADER, PartnerUnlockTestSupport.token(mvc, json, token));
+        }
         if (body != null) b.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return mvc.perform(b).andReturn();
     }
