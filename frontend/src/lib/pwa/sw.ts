@@ -7,7 +7,7 @@
 // `registerWorkerHandlers` and pass hand-written fakes; importing this file has
 // no side effect outside a real service worker global scope.
 
-import { isTargetRoute } from '../reminders/copy'
+import { REMINDER_COPY, isReminderType, isTargetRoute, type ReminderType } from '../reminders/copy'
 import {
   SHELL_URL,
   cacheName,
@@ -120,6 +120,33 @@ export interface NotificationEventLike extends ExtendableEventLike {
   }
 }
 
+/** The subset of `PushEvent` the worker uses. */
+export interface PushEventLike extends ExtendableEventLike {
+  readonly data: { json(): unknown } | null
+}
+
+/** The subset of `PushSubscriptionChangeEvent` the worker uses. */
+export interface PushSubscriptionChangeEventLike extends ExtendableEventLike {
+  readonly oldSubscription?: { readonly options?: { readonly applicationServerKey?: ArrayBuffer | null } } | null
+}
+
+/** Options the worker passes to `showNotification`. */
+export interface PushNotificationOptionsLike {
+  body: string
+  tag: string
+  icon: string
+  badge: string
+  data: { type: string; route: string }
+}
+
+/** The subset of `ServiceWorkerRegistration` the push handlers use. */
+export interface WorkerRegistrationLike {
+  showNotification(title: string, options: PushNotificationOptionsLike): Promise<void>
+  readonly pushManager: {
+    subscribe(options: { userVisibleOnly: boolean; applicationServerKey: ArrayBuffer }): Promise<unknown>
+  }
+}
+
 /** Events the worker listens for, keyed by event type. */
 export interface WorkerEventMapLike {
   install: ExtendableEventLike
@@ -127,6 +154,8 @@ export interface WorkerEventMapLike {
   fetch: FetchEventLike
   message: MessageEventLike
   notificationclick: NotificationEventLike
+  push: PushEventLike
+  pushsubscriptionchange: PushSubscriptionChangeEventLike
 }
 
 /** The subset of `ServiceWorkerGlobalScope` the worker uses. */
@@ -134,6 +163,8 @@ export interface WorkerScopeLike {
   readonly location: { readonly origin: string }
   readonly caches: CacheStorageLike
   readonly clients: ClientsLike
+  /** Present in a real worker; the push handlers do nothing without it. */
+  readonly registration?: WorkerRegistrationLike
   fetch(request: Request): Promise<Response>
   skipWaiting(): Promise<void>
   addEventListener<K extends keyof WorkerEventMapLike>(
@@ -259,6 +290,60 @@ function handleNotificationClick(scope: WorkerScopeLike, event: NotificationEven
   event.waitUntil(focusOrOpen(scope, route))
 }
 
+/** Icon and badge for push notifications. */
+const PUSH_ICON = '/icons/icon-192.png'
+
+/** The payload `{ type, route, tag }`, or `null` for anything else. Never reads payload text. */
+function parsePushPayload(event: PushEventLike): { type: ReminderType; route: string; tag: string } | null {
+  let raw: unknown
+  try {
+    raw = event.data ? event.data.json() : null
+  } catch {
+    return null
+  }
+  if (raw === null || typeof raw !== 'object') return null
+  const { type, route, tag } = raw as { type?: unknown; route?: unknown; tag?: unknown }
+  if (!isReminderType(type) || !isTargetRoute(route)) return null
+  if (typeof tag !== 'string' || tag.length < 1 || tag.length > 120) return null
+  return { type, route, tag }
+}
+
+/**
+ * Show the fixed generic copy for the pushed type. Payload text is never displayed, and a payload
+ * with an unknown type or route is dropped. The same `tag` as the in-app notification makes the two
+ * replace each other.
+ */
+function handlePush(scope: WorkerScopeLike, event: PushEventLike): void {
+  const payload = parsePushPayload(event)
+  const registration = scope.registration
+  if (!payload || !registration) return
+  const copy = REMINDER_COPY[payload.type]
+  event.waitUntil(
+    registration
+      .showNotification(copy.title, {
+        body: copy.body,
+        tag: payload.tag,
+        icon: PUSH_ICON,
+        badge: PUSH_ICON,
+        data: { type: payload.type, route: payload.route },
+      })
+      .catch(ignore),
+  )
+}
+
+/**
+ * The browser dropped the subscription: subscribe again with the same server key when it is still
+ * known. The page registers the new subscription with the server the next time it opens.
+ */
+function handleSubscriptionChange(scope: WorkerScopeLike, event: PushSubscriptionChangeEventLike): void {
+  const registration = scope.registration
+  const key = event.oldSubscription?.options?.applicationServerKey
+  if (!registration || !key) return
+  event.waitUntil(
+    registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).then(ignore, ignore),
+  )
+}
+
 function handleFetch(scope: WorkerScopeLike, event: FetchEventLike, version: string): void {
   const request = event.request
   let url: URL
@@ -307,6 +392,14 @@ export function registerWorkerHandlers(scope: WorkerScopeLike, version: string):
 
   scope.addEventListener('notificationclick', (event) => {
     handleNotificationClick(scope, event)
+  })
+
+  scope.addEventListener('push', (event) => {
+    handlePush(scope, event)
+  })
+
+  scope.addEventListener('pushsubscriptionchange', (event) => {
+    handleSubscriptionChange(scope, event)
   })
 }
 

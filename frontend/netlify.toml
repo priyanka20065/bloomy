@@ -6,6 +6,8 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  # The browser calls the backend directly (one hop less); the /api proxy below stays as a fallback.
+  VITE_API_BASE = "https://bloomly-backend-j9ix.onrender.com/api"
 
 [[redirects]]
   from = "/api/*"

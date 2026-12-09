@@ -1,4 +1,5 @@
 import { api, ApiError, clearSession, getToken } from './api'
+import { API_BASE } from './apiBase'
 import { reportHttpResponse, reportNetworkFailure } from './offline/connectivity'
 import { isGatewayError, WAKE_FRIENDLY_ERROR } from './serverWake'
 
@@ -32,7 +33,7 @@ export const filesApi = {
     if (token) headers.Authorization = `Bearer ${token}`
     let res: Response
     try {
-      res = await fetch(`/api/files/${encodeURIComponent(id)}`, { headers })
+      res = await fetch(`${API_BASE}/files/${encodeURIComponent(id)}`, { headers })
     } catch {
       reportNetworkFailure()
       throw new ApiError(0, 'Cannot reach the server. Please check your connection.')

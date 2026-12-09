@@ -96,6 +96,8 @@ export interface ReminderSchedulerDeps {
   profile: () => SchedulerData['profile']
   data: SchedulerDataStore
   show: (view: NotificationView) => Promise<ShowResult>
+  /** Called after each Scheduler_Data reload finishes while the scheduler is still running. */
+  onLoaded?: () => void
 }
 
 export interface ReminderScheduler {
@@ -119,10 +121,17 @@ export function createReminderScheduler(deps: ReminderSchedulerDeps): ReminderSc
 
   async function reload(): Promise<void> {
     if (!running) return
+    const mine = session
     try {
       await deps.data.load(deps.prefs(), deps.gate(), deps.now())
     } catch {
       // load never rejects by contract; stay silent regardless (Requirement 7.7)
+    }
+    if (mine !== session || !running) return
+    try {
+      deps.onLoaded?.()
+    } catch {
+      // a failing observer never affects reminders
     }
   }
 

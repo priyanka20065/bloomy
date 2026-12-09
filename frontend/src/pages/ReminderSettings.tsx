@@ -4,7 +4,8 @@
  * read from the raw stored profile with `normalizePrefs` (the parsed profile drops the Phase 10 keys
  * and unknown keys) and every save sends the complete `withChange` object as `notifications` through
  * `patchProfile` (`PATCH /api/me/profile`). Chosen values stay on screen while saving and after a
- * failed save; the failure shows a Quiet_Error whose retry re-sends the same full object.
+ * failed save; turning reminders on subscribes this device to push and turning them off unsubscribes
+ * (silently skipped where push is unsupported); the failure shows a Quiet_Error whose retry re-sends the same full object.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReminderPermission } from '../components/reminders/ReminderPermission'
@@ -12,11 +13,14 @@ import { ReminderTypeSwitches } from '../components/reminders/ReminderTypeSwitch
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../lib/auth'
 import { normalizePrefs, withChange, type NotificationPrefs } from '../lib/reminders/prefs'
+import { subscribePush, unsubscribePush } from '../lib/reminders/push'
 
 export const REMINDER_SETTINGS_COPY = Object.freeze({
   title: 'Reminders',
   intro: 'Choose which reminders you get. You can change these at any time.',
-  openTab: 'Reminders appear only while Bloomly is open in a browser tab on this device.',
+  delivery:
+    'Reminders now arrive on your phone even when Bloomly is closed, as long as you opened Bloomly in the last 7 days. Open it again to keep them coming.',
+  iphone: 'On iPhone, add Bloomly to your Home Screen first. This needs iOS 16.4 or newer.',
   generic: 'Reminder text is always general and never includes your personal or health details.',
   saveError: 'We could not save your reminder settings. Your choices are still shown here.',
   retry: 'Try again',
@@ -81,10 +85,11 @@ export function ReminderSettings() {
         <p className="break-words font-body-lg text-body-lg text-on-surface-variant">{REMINDER_SETTINGS_COPY.intro}</p>
       </div>
       <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-hairline bg-surface-container-low p-space-md">
-        <p className="break-words font-body-md text-body-md text-on-surface">{REMINDER_SETTINGS_COPY.openTab}</p>
+        <p className="break-words font-body-md text-body-md text-on-surface">{REMINDER_SETTINGS_COPY.delivery}</p>
+        <p className="break-words font-body-md text-body-md text-on-surface-variant">{REMINDER_SETTINGS_COPY.iphone}</p>
         <p className="break-words font-body-md text-body-md text-on-surface-variant">{REMINDER_SETTINGS_COPY.generic}</p>
       </div>
-      <ReminderPermission />
+      <ReminderPermission onEnabled={() => void subscribePush()} onDisabled={() => void unsubscribePush()} />
       <Card as="div" className="min-w-0">
         <ReminderTypeSwitches prefs={prefs} onChange={onChange} pending={pending} />
       </Card>

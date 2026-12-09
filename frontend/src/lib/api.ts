@@ -1,8 +1,9 @@
 import { reportHttpResponse, reportNetworkFailure } from './offline/connectivity'
 
+import { API_BASE } from './apiBase'
 import { isGatewayError, probeServerOnce, wakeServer, WAKE_FRIENDLY_ERROR } from './serverWake'
 
-const BASE = '/api'
+const BASE = API_BASE
 const GET_GATEWAY_RETRIES = 3
 export const TOKEN_KEY = 'bloomly.token'
 export const USER_KEY = 'bloomly.user'

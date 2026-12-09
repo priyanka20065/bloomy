@@ -26,6 +26,15 @@ describe('decideStrategy', () => {
     }
   })
 
+  it('never caches a cross-origin /api/ URL (direct backend calls)', () => {
+    const cross = new URL('https://bloomly-backend-j9ix.onrender.com/api/records/water')
+    for (const method of ['GET', 'POST']) {
+      expect(decideStrategy(cross, method, false)).toBe('network-only')
+      expect(decideStrategy(cross, method, false, true)).toBe('network-only')
+      expect(shouldCacheResponse(cross, method, 200)).toBe(false)
+    }
+  })
+
   it('treats double-slash, upper-case, and percent-encoded API paths as API', () => {
     for (const path of ['//api/x', '/API/x', '/%61pi/x']) {
       expect(isApiPath(u(path))).toBe(true)

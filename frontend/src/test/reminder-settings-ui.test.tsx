@@ -95,7 +95,7 @@ describe('Reminders_Screen permission and Device_Reminder_Switch', () => {
     signIn()
     renderPage()
     expect(screen.getByText(PERMISSION_TEXT[state])).toBeInTheDocument()
-    expect(screen.getByText(REMINDER_SETTINGS_COPY.openTab)).toBeInTheDocument()
+    expect(screen.getByText(REMINDER_SETTINGS_COPY.delivery)).toBeInTheDocument()
     expect(screen.getByText(DEVICE_OFF_TEXT)).toBeInTheDocument()
   })
 

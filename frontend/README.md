@@ -199,7 +199,7 @@ The routes sit before the `:tab/:slug` placeholder in `src/App.tsx`. Home has a 
 
 ### Safety boundaries
 
-- Routine times are stored in Bloomly (`SCHEDULE_STORAGE_NOTICE`). Since Phase 10 they can drive in-app reminders while Bloomly is open, only when the user turns reminders on in Reminders settings.
+- Routine times are stored in Bloomly (`SCHEDULE_STORAGE_NOTICE`). Since Phase 10 they can drive reminders (in-app, and phone push when supported), only when the user turns reminders on in Reminders settings.
 - No medical advice: no prescription, recommendation, dose or amount suggestion, diagnosis, interaction check or treatment advice. Medicines and Medical History show `MEDICAL_SAFETY_NOTICE`, and the medicine editor repeats the prescription-or-label and clinician-advice reminder. Home describes taken/skipped marks as personal logs, not confirmation that a medicine was appropriate.
 
 ### Phase 8 tests
@@ -314,7 +314,7 @@ The Chat and Voice Assistant screens show this in plain English next to the Safe
 - **References, not copies.** The page reads existing `task`, `appointment`, `habit`, `habit_log` and `note` records and groups them by day (`groupPlannerReferences`): tasks by due date, appointments by date, active habits on their due days, and dated notes that are not archived. They are read-only and are never written into the planner note. Each one links to its own page: `/life/tasks`, `/life/appointments`, `/life/habit-garden` or `/life/notes`. The links carry no id or title.
 - "Add task" on a day creates a real `task` through `buildTask`, with that day as its due date. It then shows up in Tasks like any other task.
 - The page loads six lists (the planner note and the five reference types). If some fail, the week still renders with a notice and Try again; only when all six fail does an error state replace the week. A day with nothing on it shows a gentle empty state.
-- **Storage only.** Plans and times are saved (`PLANNER_STORAGE_NOTE`). Since Phase 10 they can drive a morning in-app reminder while Bloomly is open, only when the user turns reminders on in Reminders settings.
+- **Storage only.** Plans and times are saved (`PLANNER_STORAGE_NOTE`). Since Phase 10 they can drive a morning reminder (in-app, and phone push when supported), only when the user turns reminders on in Reminders settings.
 
 ### Daily Check-in
 
@@ -389,7 +389,7 @@ Browser reminders, an offline queue for four log types, a service worker, icons 
 ### Reminders
 
 - Screen: `/settings/reminders` (`src/pages/ReminderSettings.tsx`, lazy-loaded). Code is in `src/lib/reminders` (`prefs`, `occurrences`, `scheduler`, `notify`, `permission`, `device`, `data`, `copy`) and `src/components/reminders`.
-- **Open-tab delivery only.** A reminder is shown only while Bloomly is open in a browser tab on that device. There is no Web Push and no background delivery; the screen says so. The scheduler checks every 30 s and when the page becomes visible, and reloads its data at start, every 15 minutes and on window focus. An occurrence shows only inside its 5-minute fire window, and never inside quiet hours (it is skipped, not deferred).
+- **In-app and Web Push delivery.** While Bloomly is open, the scheduler shows each reminder in its 5-minute fire window. Where the browser supports it (secure context, service worker, Push API; iPhone needs iOS 16.4+ and the app on the Home Screen), `src/lib/reminders/push.ts` also subscribes the device after `Turn on reminders` and uploads the next 7 days of occurrences (UTC instants with type, route and `reminderKey` as tag; quiet hours already applied) through `PUT /api/push/schedule`, so the phone gets a notification when Bloomly is closed. Pushes stop after 7 days without opening the app and resume at the next open; the screen says so. The service worker (`src/lib/pwa/sw.ts`) shows only the fixed generic copy for the pushed type, and the push and the in-app notification share the tag, so they replace each other. Turning reminders off or logging out clears the schedule and unsubscribes. Everywhere else it degrades to in-app only. The Push API and VAPID code is allowed only in `push.ts` and `sw.ts` (`phase10-boundaries.test.ts`). The scheduler checks every 30 s and when the page becomes visible, and reloads its data at start, every 15 minutes and on window focus. An occurrence shows only inside its 5-minute fire window, and never inside quiet hours (it is skipped, not deferred).
 - **Private notification text.** Notifications use fixed generic copy and no personal details (`src/lib/reminders/copy.ts`: `REMINDER_COPY` per type, `PRIVATE_NOTICE` = "Bloomly has a reminder for you"). Titles, medicine names and other record content are never put in a notification. `TARGET_ROUTE` maps each type to the page a click opens (`NotificationNavigator`).
 - **Device switch.** `bloomly.reminders.device` in `localStorage` holds `'true'` or `'false'` and is the only reminder value kept on the device. Preferences (type switches, quiet hours) are saved to the account profile.
 

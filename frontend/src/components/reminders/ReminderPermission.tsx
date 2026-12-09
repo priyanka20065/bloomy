@@ -34,6 +34,10 @@ export interface ReminderPermissionProps {
   setDeviceOn?: (on: boolean) => void
   /** Subscribes to external switch changes. Default: `onDeviceReminderChange`. */
   subscribe?: (listener: (on: boolean) => void) => () => void
+  /** Called after Turn on reminders succeeded and the switch is on (the screen subscribes to push here). */
+  onEnabled?: () => void
+  /** Called after Turn off reminders (the screen unsubscribes from push here). */
+  onDisabled?: () => void
 }
 
 const FOCUS = 'min-h-11 min-w-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
@@ -44,6 +48,8 @@ export function ReminderPermission({
   deviceOn = deviceReminderOn,
   setDeviceOn = setDeviceReminderOn,
   subscribe = onDeviceReminderChange,
+  onEnabled,
+  onDisabled,
 }: ReminderPermissionProps) {
   const [permission, setPermission] = useState<PermissionState>(() => getPermission())
   const [on, setOn] = useState<boolean>(() => deviceOn())
@@ -75,6 +81,7 @@ export function ReminderPermission({
     if (current === 'granted') {
       setRefused(false)
       write(true)
+      onEnabled?.()
       return
     }
     if (current !== 'default') return
@@ -86,6 +93,7 @@ export function ReminderPermission({
     if (result === 'granted') {
       setRefused(false)
       write(true)
+      onEnabled?.()
     } else {
       // `denied` or still `default` (prompt dismissed): the switch stays off with the blocked explanation.
       setRefused(true)
@@ -93,7 +101,10 @@ export function ReminderPermission({
     }
   }
 
-  const turnOff = () => write(false)
+  const turnOff = () => {
+    write(false)
+    onDisabled?.()
+  }
 
   const unsupported = permission === 'unsupported'
   const showBlocked = !unsupported && (permission === 'denied' || refused) && !on

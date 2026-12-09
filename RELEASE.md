@@ -121,6 +121,6 @@ After a frontend rollback, users may still hold the newer cached service worker.
 
 ## 9. User-facing behavior to know
 
-- Reminders appear only while Bloomly is open in a browser tab or installed app. There is no server push, so nothing fires when the app is closed.
+- Reminders arrive as phone notifications even when Bloomly is closed (Web Push), as long as the app was opened in the last 7 days. iPhone needs iOS 16.4+ and the app added to the Home Screen. Where push is not supported, reminders appear only while Bloomly is open. The push text is the same generic copy and carries no personal details.
 - Notification text hides personal details. It does not include names, medicines, doses or values.
 - The offline queue is stored unencrypted on the device until it is synced. Anyone with access to the device profile can read it.

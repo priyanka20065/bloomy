@@ -27,9 +27,15 @@ public class MeController {
     private final AttachmentRepository attachments;
 
     private final com.bloomly.domain.FeedbackRepository feedback;
+    private final com.bloomly.domain.PushSubscriptionRepository pushSubscriptions;
+    private final com.bloomly.domain.PushOccurrenceRepository pushOccurrences;
 
     public MeController(UserRepository users, RecRepository records, ObjectMapper mapper, AttachmentRepository attachments,
-                        com.bloomly.domain.FeedbackRepository feedback) {
+                        com.bloomly.domain.FeedbackRepository feedback,
+                        com.bloomly.domain.PushSubscriptionRepository pushSubscriptions,
+                        com.bloomly.domain.PushOccurrenceRepository pushOccurrences) {
+        this.pushSubscriptions = pushSubscriptions;
+        this.pushOccurrences = pushOccurrences;
         this.attachments = attachments;
         this.feedback = feedback;
         this.users = users;
@@ -104,6 +110,8 @@ public class MeController {
         records.deleteAllByUser(id);
         attachments.deleteAllByUser(id);
         feedback.deleteAllByUser(id);
+        pushOccurrences.deleteAllByUser(id);
+        pushSubscriptions.deleteAllByUser(id);
         users.deleteById(id);
     }
 }

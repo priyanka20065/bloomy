@@ -14,6 +14,8 @@ const PINNED_RUNTIME_DEPENDENCIES = {
 const ALLOWED_FILES = [
   '../lib/reminders/permission.ts',
   '../lib/reminders/notify.ts',
+  '../lib/reminders/push.ts',
+  '../lib/pwa/sw.ts',
   '../lib/pwa/register.ts',
   '../components/reminders/ReminderSchedulerHost.tsx',
   '../components/reminders/NotificationNavigator.tsx',
@@ -39,6 +41,10 @@ const API_PATTERNS = [
   /ServiceWorkerRegistration/,
   /\.showNotification\s*\(/,
 ]
+// The only non-test source files allowed to use the Push API or VAPID (the push modules of the
+// push-and-speed spec). Everything else, including Phase 8 and Phase 9 files, stays free of them.
+const PUSH_ALLOWED_FILES = ['../lib/reminders/push.ts', '../lib/pwa/sw.ts']
+const PUSH_PATTERN = /PushManager|pushManager|VAPID/i
 const usesApi = (code: string) => API_PATTERNS.some((pattern) => pattern.test(code))
 
 // Phase 8 and Phase 9 feature locations.
@@ -107,17 +113,23 @@ describe('Phase 10 boundaries', () => {
     expect(unused).toEqual([])
   })
 
-  it('has no Push API or VAPID usage anywhere in production source', () => {
+  it('uses the Push API and VAPID only in push.ts and sw.ts', () => {
     const offenders = productionSources
-      .filter(([, raw]) => /PushManager|pushManager|VAPID/i.test(stripComments(raw)))
+      .filter(([, raw]) => PUSH_PATTERN.test(stripComments(raw)))
       .map(([path]) => path)
+      .filter((path) => !PUSH_ALLOWED_FILES.includes(path))
     expect(offenders).toEqual([])
+  })
+
+  it('actually uses the Push API in each push-allowed file (the list stays tight)', () => {
+    const unused = PUSH_ALLOWED_FILES.filter((path) => !PUSH_PATTERN.test(stripComments(sources[path] ?? '')))
+    expect(unused).toEqual([])
   })
 
   it('keeps Phase 8 and Phase 9 files free of notification and Service Worker APIs', () => {
     const earlier = productionSources.filter(([path]) => EARLIER_PHASE_PREFIXES.some((p) => path.startsWith(p)))
     expect(earlier.length).toBeGreaterThan(20)
-    const offenders = earlier.filter(([, raw]) => usesApi(stripComments(raw))).map(([path]) => path)
+    const offenders = earlier.filter(([, raw]) => usesApi(stripComments(raw)) || PUSH_PATTERN.test(stripComments(raw))).map(([path]) => path)
     expect(offenders).toEqual([])
   })
 

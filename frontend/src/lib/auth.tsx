@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { api, ApiError, clearSession, getToken, TOKEN_KEY, USER_KEY } from './api'
+import { unsubscribePush } from './reminders/push'
 import { parseProfile, type BloomlyProfile } from './profile'
 import { isGatewayError, wakeServer } from './serverWake'
 
@@ -100,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(() => {
+    // Started before the session is cleared so the server calls still carry the token; silent without push.
+    void unsubscribePush()
     clearSession('signout')
     setToken(null)
     setUser(null)

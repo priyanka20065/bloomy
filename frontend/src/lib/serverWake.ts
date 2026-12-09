@@ -2,6 +2,8 @@
  * The free-plan backend sleeps when idle and takes up to a minute to wake, while the hosting proxy
  * answers 504 after about 30 s. These helpers wake the server early and let callers wait for it.
  */
+import { API_BASE } from './apiBase'
+
 export const WAKE_POLL_INTERVAL_MS = 3_000
 export const WAKE_MAX_WAIT_MS = 90_000
 export const WAKE_NOTICE_DELAY_MS = 1_500
@@ -27,7 +29,7 @@ let inFlight: Promise<boolean> | null = null
 
 async function probeHealth(): Promise<boolean> {
   try {
-    const res = await fetch('/api/health', { method: 'GET', headers: { Accept: 'application/json' } })
+    const res = await fetch(`${API_BASE}/health`, { method: 'GET', headers: { Accept: 'application/json' } })
     return res.status === 200
   } catch {
     return false

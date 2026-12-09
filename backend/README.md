@@ -485,3 +485,7 @@ Condition hubs are private to users who chose the condition; the server only val
 - Tests: `ConditionHubRulesTest`.
 ## Profile sex field
 The profile accepts an optional `sex` with one of `female`, `male`, `other` or `prefer_not`; any other value is a 400 naming `sex`, and `null` clears it. The server only stores and validates it. The app hides the Period Tracker, cycle cards and PCOS only for `male`; existing users with no value keep everything, and no data is ever deleted. Rules live in `ProfileRules.java`. Tests: `ProfileSexRulesTest`.
+
+## Web Push reminders
+
+The app uploads its next 7 days of reminder instants and the server sends each due one as an encrypted Web Push (RFC 8291, VAPID RFC 8292, JDK crypto only). Endpoints (authenticated): `GET /api/push/key`, `POST`/`DELETE /api/push/subscription`, `PUT /api/push/schedule` (max 500 items, fire time between now - 5 min and now + 8 days). The payload is only `{ type, route, tag }`; the device shows fixed generic text. VAPID keys come from `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`, or are generated once and stored in `app_secret`.
