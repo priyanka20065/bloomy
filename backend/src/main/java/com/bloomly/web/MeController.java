@@ -29,11 +29,14 @@ public class MeController {
     private final com.bloomly.domain.FeedbackRepository feedback;
     private final com.bloomly.domain.PushSubscriptionRepository pushSubscriptions;
     private final com.bloomly.domain.PushOccurrenceRepository pushOccurrences;
+    private final PartnerCleanup partnerCleanup;
 
     public MeController(UserRepository users, RecRepository records, ObjectMapper mapper, AttachmentRepository attachments,
                         com.bloomly.domain.FeedbackRepository feedback,
                         com.bloomly.domain.PushSubscriptionRepository pushSubscriptions,
-                        com.bloomly.domain.PushOccurrenceRepository pushOccurrences) {
+                        com.bloomly.domain.PushOccurrenceRepository pushOccurrences,
+                        PartnerCleanup partnerCleanup) {
+        this.partnerCleanup = partnerCleanup;
         this.pushSubscriptions = pushSubscriptions;
         this.pushOccurrences = pushOccurrences;
         this.attachments = attachments;
@@ -107,6 +110,7 @@ public class MeController {
     @Transactional
     public void delete(Authentication auth) {
         UUID id = uid(auth);
+        partnerCleanup.removeAllFor(id);
         records.deleteAllByUser(id);
         attachments.deleteAllByUser(id);
         feedback.deleteAllByUser(id);

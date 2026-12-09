@@ -27,10 +27,10 @@ import java.util.UUID;
 @RequestMapping("/api/push")
 public class PushController {
     /** Mirrors ReminderType in frontend src/lib/reminders/copy.ts. */
-    static final Set<String> TYPES = Set.of("appointments", "medicines", "planner", "water", "bedtime", "habits");
+    static final Set<String> TYPES = Set.of("appointments", "medicines", "planner", "water", "bedtime", "habits", "partner");
     /** Mirrors TARGET_ROUTE values in frontend src/lib/reminders/copy.ts. */
     static final Set<String> ROUTES = Set.of("/life/appointments", "/health/medicines", "/life/weekly-planner",
-            "/nutrition/hydration", "/health/sleep", "/life/habit-garden");
+            "/nutrition/hydration", "/health/sleep", "/life/habit-garden", "/life/partner");
     static final int MAX_ITEMS = 500;
     static final Duration PAST_SLACK = Duration.ofMinutes(5);
     static final Duration FUTURE_LIMIT = Duration.ofDays(8);

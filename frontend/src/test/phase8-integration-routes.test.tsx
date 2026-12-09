@@ -112,6 +112,7 @@ describe('Phase 8 hub tiles', () => {
       '/life/habit-garden',
       '/life/private-vault',
       '/life/appointments',
+      '/life/partner',
     ])
   })
 })

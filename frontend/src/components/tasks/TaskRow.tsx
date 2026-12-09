@@ -8,10 +8,14 @@ interface Props {
   leaving: boolean
   onToggle: (task: Task) => void
   onEdit: (task: Task) => void
+  /** Label for a task the partner added. Defaults to 'Added by your partner'. */
+  addedByLabel?: string
+  /** Hides the edit button (partner view: tasks the partner did not add are read-only). */
+  readOnly?: boolean
 }
 
 /** One task: round check button, title and a few quiet details. Overdue is a soft peach tag, never red. */
-export function TaskRow({ task, today, leaving, onToggle, onEdit }: Props) {
+export function TaskRow({ task, today, leaving, onToggle, onEdit, addedByLabel, readOnly = false }: Props) {
   const done = task.done === true
   const due = dueLabel(task, today)
   const sub = subtaskProgress(task)
@@ -28,6 +32,7 @@ export function TaskRow({ task, today, leaving, onToggle, onEdit }: Props) {
         type="button"
         aria-label={done ? `Mark ${task.title} not done` : `Complete ${task.title}`}
         onClick={() => onToggle(task)}
+        disabled={readOnly}
         className={cn(
           'mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border-2 motion-safe:transition-colors',
           done ? 'border-primary bg-primary text-on-primary' : 'border-primary-container bg-surface-container-lowest hover:bg-blush',
@@ -60,6 +65,7 @@ export function TaskRow({ task, today, leaving, onToggle, onEdit }: Props) {
             </span>
           )}
           {repeats && task.lastDoneOn === today && <span className="rounded-full bg-sage px-2 py-0.5 text-on-surface">Done today</span>}
+          {task.addedBy === 'partner' && <span className="rounded-full bg-blush px-2 py-0.5 text-on-surface">{addedByLabel ?? 'Added by your partner'}</span>}
           {sub.total > 0 && (
             <span className="inline-flex items-center gap-1">
               <Icon name="checklist" className="text-[16px]" />
@@ -76,14 +82,16 @@ export function TaskRow({ task, today, leaving, onToggle, onEdit }: Props) {
           )}
         </div>
       </div>
-      <button
-        type="button"
-        aria-label={`Edit ${task.title}`}
-        onClick={() => onEdit(task)}
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-secondary hover:bg-blush"
-      >
-        <Icon name="edit" className="text-[20px]" />
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          aria-label={`Edit ${task.title}`}
+          onClick={() => onEdit(task)}
+          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-secondary hover:bg-blush"
+        >
+          <Icon name="edit" className="text-[20px]" />
+        </button>
+      )}
     </li>
   )
 }

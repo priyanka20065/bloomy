@@ -7,7 +7,8 @@ import {
   type WorkerEventMapLike,
   type WorkerScopeLike,
 } from '../lib/pwa/sw'
-import { REMINDER_COPY, REMINDER_TYPES, TARGET_ROUTE, reminderKey } from '../lib/reminders/copy'
+import { notificationClickRoute } from '../lib/pwa/swRouting'
+import { REMINDER_COPY, REMINDER_TYPES, TARGET_ROUTE, isTargetRoute, reminderKey } from '../lib/reminders/copy'
 
 type Shown = { title: string; options: PushNotificationOptionsLike }
 
@@ -71,6 +72,32 @@ describe('service worker push handler', () => {
         },
       },
     ])
+  })
+
+  it('shows the generic partner copy for the partner type and opens /life/partner', async () => {
+    const { shown, fire } = makeScope()
+    await fire('push', pushOf({ type: 'partner', route: '/life/partner', tag: 'bloomly-partner-message', body: 'private words' }))
+    expect(shown).toEqual([
+      {
+        title: 'Bloomly',
+        options: {
+          body: 'Your partner sent you a message.',
+          tag: 'bloomly-partner-message',
+          icon: '/icons/icon-192.png',
+          badge: '/icons/icon-192.png',
+          data: { type: 'partner', route: '/life/partner' },
+        },
+      },
+    ])
+    expect(isTargetRoute('/life/partner')).toBe(true)
+    expect(notificationClickRoute({ type: 'partner', route: '/life/partner' })).toBe('/life/partner')
+  })
+
+  it('ignores the partner type on any route other than /life/partner', async () => {
+    const { shown, fire } = makeScope()
+    await fire('push', pushOf({ type: 'partner', route: TARGET_ROUTE.water, tag: 't' }))
+    await fire('push', pushOf({ type: 'partner', route: '/', tag: 't' }))
+    expect(shown).toEqual([])
   })
 
   it('never displays text carried by the payload', async () => {

@@ -489,3 +489,7 @@ The profile accepts an optional `sex` with one of `female`, `male`, `other` or `
 ## Web Push reminders
 
 The app uploads its next 7 days of reminder instants and the server sends each due one as an encrypted Web Push (RFC 8291, VAPID RFC 8292, JDK crypto only). Endpoints (authenticated): `GET /api/push/key`, `POST`/`DELETE /api/push/subscription`, `PUT /api/push/schedule` (max 500 items, fire time between now - 5 min and now + 8 days). The payload is only `{ type, route, tag }`; the device shows fixed generic text. VAPID keys come from `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`, or are generated once and stored in `app_secret`.
+
+## Partner sharing
+
+/api/partner (authenticated): GET status, POST /invite, POST /accept {code} (10 failed tries per hour), DELETE unlink, PUT /share {mood, moodNotes, cycle, water, steps, tasks}, GET /view?from&to (at most 31 days, only shared categories; cycle without symptoms or notes), POST|PATCH|DELETE /tasks (only when the owner shares tasks; edits limited to tasks with data.addedBy = partner), and GET|POST /messages, POST /messages/read (120 per hour). Tables: partner_invite, partner_link, partner_share, partner_message. Unlink and account deletion remove all of them for the user. Message text is never logged and never sent in push payloads (	ype: partner, oute: /life/partner).

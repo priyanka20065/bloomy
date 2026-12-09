@@ -71,6 +71,7 @@ export const HUBS: Record<HubDef['tab'], HubDef> = {
       { slug: 'habit-garden', title: 'Habit Garden', icon: 'local_florist', subtitle: 'Grow your habits', accent: 'sage', phase: 7 },
       { slug: 'private-vault', title: 'Private Vault', icon: 'lock', subtitle: 'Just for you', accent: 'plum', phase: 8 },
       { slug: 'appointments', title: 'Appointments', icon: 'event_available', subtitle: 'Visits & reminders', accent: 'mist', phase: 7 },
+      { slug: 'partner', title: 'Partner', icon: 'favorite', subtitle: 'Share & stay close', accent: 'rose', phase: 7 },
     ],
   },
   buddy: {

@@ -7,7 +7,7 @@
 // `registerWorkerHandlers` and pass hand-written fakes; importing this file has
 // no side effect outside a real service worker global scope.
 
-import { REMINDER_COPY, isReminderType, isTargetRoute, type ReminderType } from '../reminders/copy'
+import { PARTNER_PUSH_COPY, PARTNER_ROUTE, REMINDER_COPY, isReminderType, isTargetRoute, type ReminderType } from '../reminders/copy'
 import {
   SHELL_URL,
   cacheName,
@@ -294,7 +294,7 @@ function handleNotificationClick(scope: WorkerScopeLike, event: NotificationEven
 const PUSH_ICON = '/icons/icon-192.png'
 
 /** The payload `{ type, route, tag }`, or `null` for anything else. Never reads payload text. */
-function parsePushPayload(event: PushEventLike): { type: ReminderType; route: string; tag: string } | null {
+function parsePushPayload(event: PushEventLike): { type: ReminderType | 'partner'; route: string; tag: string } | null {
   let raw: unknown
   try {
     raw = event.data ? event.data.json() : null
@@ -303,9 +303,10 @@ function parsePushPayload(event: PushEventLike): { type: ReminderType; route: st
   }
   if (raw === null || typeof raw !== 'object') return null
   const { type, route, tag } = raw as { type?: unknown; route?: unknown; tag?: unknown }
-  if (!isReminderType(type) || !isTargetRoute(route)) return null
+  const partner = type === 'partner' && route === PARTNER_ROUTE
+  if (!(partner || isReminderType(type)) || !isTargetRoute(route)) return null
   if (typeof tag !== 'string' || tag.length < 1 || tag.length > 120) return null
-  return { type, route, tag }
+  return { type: partner ? 'partner' : (type as ReminderType), route, tag }
 }
 
 /**
@@ -317,7 +318,7 @@ function handlePush(scope: WorkerScopeLike, event: PushEventLike): void {
   const payload = parsePushPayload(event)
   const registration = scope.registration
   if (!payload || !registration) return
-  const copy = REMINDER_COPY[payload.type]
+  const copy = payload.type === 'partner' ? PARTNER_PUSH_COPY : REMINDER_COPY[payload.type]
   event.waitUntil(
     registration
       .showNotification(copy.title, {

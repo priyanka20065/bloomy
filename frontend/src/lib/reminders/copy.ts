@@ -60,7 +60,16 @@ export const TARGET_ROUTE: Readonly<Record<ReminderType, string>> = Object.freez
   habits: '/life/habit-garden',
 })
 
-const TARGET_ROUTES: ReadonlySet<string> = new Set(Object.values(TARGET_ROUTE))
+/** Route for the partner message push. Not a Reminder_Type: it is never part of a reminder schedule. */
+export const PARTNER_ROUTE = '/life/partner'
+
+/** Fixed copy for the partner message push. The message text is never shown. */
+export const PARTNER_PUSH_COPY: Readonly<ReminderCopy> = Object.freeze({
+  title: 'Bloomly',
+  body: 'Your partner sent you a message.',
+})
+
+const TARGET_ROUTES: ReadonlySet<string> = new Set([...Object.values(TARGET_ROUTE), PARTNER_ROUTE])
 
 /** True only for an exact Target_Route from the fixed mapping (Requirement 9.4). */
 export function isTargetRoute(route: unknown): route is string {

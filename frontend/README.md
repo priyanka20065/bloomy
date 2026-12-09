@@ -449,3 +449,7 @@ Condition hubs are private. A hub appears (Health modules, related links, search
 - Tests: `conditions.test.ts`, `conditions.property.test.ts`, `condition-hubs.test.tsx`, `health-profile.test.tsx`.
 ## Sex-aware features
 Onboarding step 4 and **Health profile** have an optional **Sex** choice (`female`, `male`, `other`, `prefer_not`; helpers in `src/lib/sex.ts`). The Period Tracker, cycle cards, the onboarding cycle step and the PCOS condition are hidden only when the value is `male`. Users with any other value, and existing users with no value, keep everything. Nothing is deleted: logged data stays on the server and returns if the value changes back. Tests: `src/test/sex-gating.test.tsx`.
+
+## Partner sharing
+
+My Life has a **Partner** screen at /life/partner. Two users link with an 8-character invite code (valid 24 hours); either can unlink at any time, which deletes the link, both share settings and all messages. Each person chooses what the partner sees: mood (on by default), mood notes, period and cycle (not offered to male profiles), water, steps, and whether the partner may add tasks. The partner can edit, complete or delete only the tasks they added; the owner's own tasks stay read-only to them. Medicines, medical history, vault, labs, notes and condition hubs are never shared. Partners can send short messages (1-1000 characters, online only); a new message arrives as a push notification with the generic text 'Your partner sent you a message.' and never the message itself.

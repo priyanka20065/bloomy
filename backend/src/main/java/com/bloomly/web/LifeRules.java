@@ -88,6 +88,7 @@ final class LifeRules {
         oneOf(d, "repeat", REPEATS, false);
         if (d.get("repeat") != null && !"none".equals(d.get("repeat")) && date == null) bad("repeat needs a due date");
         checklist(d, "subtasks", 30, "task");
+        oneOf(d, "addedBy", Set.of("partner"), false);
         num(d, "timesDone", 0, 100000, true);
         isoDate(d, "lastDoneOn");
     }

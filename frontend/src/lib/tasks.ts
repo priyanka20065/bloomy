@@ -43,6 +43,7 @@ export interface TaskData extends Record<string, unknown> {
   subtasks?: Subtask[]
   timesDone?: number
   lastDoneOn?: string
+  addedBy?: 'partner'
 }
 export interface Task extends TaskData {
   id: string
@@ -90,6 +91,8 @@ export function buildTask(input: Partial<TaskData>, due: string | null): { data:
   if (subtasks.length) data.subtasks = subtasks
   if (typeof input.timesDone === 'number' && Number.isInteger(input.timesDone) && input.timesDone >= 0 && input.timesDone <= 100000) data.timesDone = input.timesDone
   if (validDate(input.lastDoneOn)) data.lastDoneOn = input.lastDoneOn
+  // Set by the server for tasks a partner added; kept so the label survives the owner's edits.
+  if (input.addedBy === 'partner') data.addedBy = 'partner'
   return { data, date }
 }
 

@@ -30,6 +30,11 @@ public class AiConfig {
     ScanRateLimiter chatLimiter(@Value("${bloomly.ai.chats-per-hour:60}") int limit) {
         return new ScanRateLimiter(limit);
     }
+    /** Partner messages: separate bucket, 120 per user per hour. */
+    @Bean
+    ScanRateLimiter partnerMessageLimiter(@Value("${bloomly.partner.messages-per-hour:120}") int limit) {
+        return new ScanRateLimiter(limit);
+    }
     @Bean
     AiClient aiClient(@Value("${bloomly.ai.provider:none}") String provider,
                       @Value("${bloomly.ai.api-key:}") String apiKey,
