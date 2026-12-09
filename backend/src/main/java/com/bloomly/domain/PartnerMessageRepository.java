@@ -23,6 +23,10 @@ public interface PartnerMessageRepository extends JpaRepository<PartnerMessage, 
     @Query("update PartnerMessage m set m.readAt = :now where m.linkId = :linkId and m.senderId <> :me and m.readAt is null")
     int markRead(@Param("linkId") UUID linkId, @Param("me") UUID me, @Param("now") Instant now);
 
+    boolean existsByAttachmentId(UUID attachmentId);
+
+    boolean existsByLinkIdAndAttachmentId(UUID linkId, UUID attachmentId);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from PartnerMessage m where m.linkId = :linkId")
     void deleteAllByLink(@Param("linkId") UUID linkId);

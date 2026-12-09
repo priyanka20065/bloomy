@@ -16,6 +16,12 @@ public interface AttachmentRepository extends JpaRepository<Attachment, UUID> {
     @Modifying
     @Query("delete from Attachment a where a.id = :id and a.userId = :userId")
     int deleteOwned(@Param("id") UUID id, @Param("userId") UUID userId);
+    Optional<AttachmentMeta> findMetaById(UUID id);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Attachment a where a.id in (select m.attachmentId from PartnerMessage m where m.linkId = :linkId and m.attachmentId is not null)")
+    void deleteAllOfLinkMessages(@Param("linkId") UUID linkId);
+
     @Modifying
     @Query("delete from Attachment a where a.userId = :userId")
     void deleteAllByUser(@Param("userId") UUID userId);

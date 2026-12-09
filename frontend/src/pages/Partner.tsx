@@ -115,7 +115,7 @@ export function Partner() {
         Linked with <strong>{name}</strong>
       </p>
       <PartnerToday name={name} theirShare={state.theirShare} />
-      <PartnerMessages name={name} />
+      <PartnerMessages name={name} theme={state.myTheme} />
       <ShareSwitches share={state.myShare} showCycle={showCycle} busy={saving} onChange={(k, on) => void changeShare(state, k, on)} />
       {shareError && (
         <p role="alert" className="font-body-sm text-body-sm text-error">

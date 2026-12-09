@@ -2,6 +2,15 @@ package com.bloomly.web;
 
 import com.bloomly.ai.ScanRateLimiter;
 import com.bloomly.domain.AppUser;
+import com.bloomly.domain.Attachment;
+import com.bloomly.domain.AttachmentMeta;
+import com.bloomly.domain.AttachmentRepository;
+import com.bloomly.files.FileCrypto;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import com.bloomly.domain.PartnerInvite;
 import com.bloomly.domain.PartnerInviteRepository;
 import com.bloomly.domain.PartnerLink;
@@ -61,6 +70,7 @@ public class PartnerController {
     static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     static final int CODE_LENGTH = 8;
     static final Duration INVITE_TTL = Duration.ofHours(24);
+    static final int MAX_AUDIO_SEC = 180;
     static final int MAX_VIEW_DAYS = 31;
     static final int MAX_VIEW_TASKS = 500;
     static final int MAX_DATA_BYTES = 256 * 1024;
@@ -84,7 +94,8 @@ public class PartnerController {
 
     public record AcceptRequest(Object code) {}
     public record ShareRequest(Object mood, Object moodNotes, Object cycle, Object water, Object steps, Object tasks) {}
-    public record MessageRequest(Object text) {}
+    public record MessageRequest(Object text, Object attachmentId, Object durationSec) {}
+    public record ThemeRequest(Object theme) {}
 
     private final UserRepository users;
     private final RecRepository recs;
@@ -99,6 +110,8 @@ public class PartnerController {
     private final PushOccurrenceRepository occurrences;
     private final WebPushSender sender;
     private final ObjectMapper mapper;
+    private final AttachmentRepository attachments;
+    private final FileCrypto crypto;
 
     public PartnerController(UserRepository users, RecRepository recs, PartnerInviteRepository invites,
                              PartnerLinkRepository links, PartnerShareRepository shares,
@@ -106,7 +119,10 @@ public class PartnerController {
                              PartnerFailureLimiter failures,
                              @Qualifier("partnerMessageLimiter") ScanRateLimiter messageLimiter,
                              PushSubscriptionRepository subscriptions, PushOccurrenceRepository occurrences,
-                             WebPushSender sender, ObjectMapper mapper) {
+                             WebPushSender sender, ObjectMapper mapper,
+                             AttachmentRepository attachments, FileCrypto crypto) {
+        this.attachments = attachments;
+        this.crypto = crypto;
         this.users = users;
         this.recs = recs;
         this.invites = invites;
@@ -145,6 +161,7 @@ public class PartnerController {
         out.put("myShare", shareView(shareOf(link, me), isMale(me)));
         out.put("theirShare", shareView(shareOf(link, other), isMale(other)));
         out.put("unread", messages.countUnread(link.getId(), me));
+        out.put("myTheme", shareOf(link, me).getTheme());
         return out;
     }
 
@@ -463,16 +480,55 @@ public class PartnerController {
     public Map<String, Object> sendMessage(Authentication auth, @RequestBody MessageRequest req) {
         UUID me = MeController.uid(auth);
         PartnerLink link = linkOf(me);
-        if (!(req.text() instanceof String raw) || raw.trim().isEmpty() || raw.trim().length() > PartnerMessage.MAX_TEXT) {
-            throw status(HttpStatus.BAD_REQUEST, "text must be 1 to " + PartnerMessage.MAX_TEXT + " characters");
+        PartnerMessage m = new PartnerMessage();
+        if (req.attachmentId() == null) {
+            if (!(req.text() instanceof String raw) || raw.trim().isEmpty() || raw.trim().length() > PartnerMessage.MAX_TEXT) {
+                throw status(HttpStatus.BAD_REQUEST, "text must be 1 to " + PartnerMessage.MAX_TEXT + " characters");
+            }
+            if (req.durationSec() != null) throw status(HttpStatus.BAD_REQUEST, "durationSec needs an audio attachment");
+            m.setText(raw.trim());
+        } else {
+            String caption = "";
+            if (req.text() != null) {
+                if (!(req.text() instanceof String raw) || raw.trim().length() > PartnerMessage.MAX_TEXT) {
+                    throw status(HttpStatus.BAD_REQUEST, "text must be at most " + PartnerMessage.MAX_TEXT + " characters");
+                }
+                caption = raw.trim();
+            }
+            UUID attachmentId;
+            try {
+                attachmentId = req.attachmentId() instanceof String s ? UUID.fromString(s.trim()) : null;
+            } catch (IllegalArgumentException e) {
+                attachmentId = null;
+            }
+            if (attachmentId == null) throw status(HttpStatus.BAD_REQUEST, "attachmentId must be a file id");
+            AttachmentMeta file = attachments.findMetaByIdAndUserId(attachmentId, me)
+                    .filter(a -> "partner".equals(a.getPurpose()))
+                    .orElseThrow(() -> status(HttpStatus.BAD_REQUEST, "attachmentId must be one of your partner files"));
+            if (messages.existsByAttachmentId(attachmentId)) {
+                throw status(HttpStatus.CONFLICT, "That file is already used by a message");
+            }
+            String type = file.getContentType();
+            if (type.startsWith("image/")) {
+                m.setKind("photo");
+            } else if (type.startsWith("audio/")) {
+                m.setKind("audio");
+                if (!(req.durationSec() instanceof Integer || req.durationSec() instanceof Long)
+                        || ((Number) req.durationSec()).longValue() < 1 || ((Number) req.durationSec()).longValue() > MAX_AUDIO_SEC) {
+                    throw status(HttpStatus.BAD_REQUEST, "durationSec must be a whole number from 1 to " + MAX_AUDIO_SEC);
+                }
+                m.setDurationSec(((Number) req.durationSec()).intValue());
+            } else {
+                throw status(HttpStatus.BAD_REQUEST, "That file type cannot be sent");
+            }
+            m.setAttachmentId(attachmentId);
+            m.setText(caption);
         }
         if (!messageLimiter.tryAcquire(me)) {
             throw status(HttpStatus.TOO_MANY_REQUESTS, "You have sent a lot of messages recently. Please try again later.");
         }
-        PartnerMessage m = new PartnerMessage();
         m.setLinkId(link.getId());
         m.setSenderId(me);
-        m.setText(raw.trim());
         messages.save(m);
         notifyPartner(link.other(me));
         return messageView(m, me);
@@ -505,11 +561,46 @@ public class PartnerController {
         });
     }
 
-    private static Map<String, Object> messageView(PartnerMessage m, UUID me) {
+    /** Streams a message attachment, only for the caller's current link; 404 for anything else. */
+    @GetMapping("/files/{id}")
+    public ResponseEntity<byte[]> messageFile(Authentication auth, @PathVariable UUID id) {
+        UUID me = MeController.uid(auth);
+        PartnerLink link = linkOf(me);
+        if (!messages.existsByLinkIdAndAttachmentId(link.getId(), id)) throw status(HttpStatus.NOT_FOUND, "File not found");
+        Attachment a = attachments.findById(id).orElseThrow(() -> status(HttpStatus.NOT_FOUND, "File not found"));
+        byte[] plain = crypto.decrypt(a.getId(), a.getIv(), a.getData());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(a.getContentType()))
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(a.getOriginalName(), StandardCharsets.UTF_8).build().toString())
+                .body(plain);
+    }
+
+    @PutMapping("/theme")
+    @Transactional
+    public Map<String, Object> updateTheme(Authentication auth, @RequestBody ThemeRequest req) {
+        UUID me = MeController.uid(auth);
+        PartnerLink link = linkOf(me);
+        if (!(req.theme() instanceof String t) || !PartnerShare.THEMES.contains(t)) {
+            throw status(HttpStatus.BAD_REQUEST, "theme must be one of " + new java.util.TreeSet<>(PartnerShare.THEMES));
+        }
+        PartnerShare s = shareOf(link, me);
+        s.setTheme(t);
+        shares.save(s);
+        return Map.of("theme", t);
+    }
+
+    private Map<String, Object> messageView(PartnerMessage m, UUID me) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("id", m.getId());
         v.put("mine", m.getSenderId().equals(me));
         v.put("text", m.getText());
+        v.put("kind", m.getKind());
+        v.put("attachmentId", m.getAttachmentId());
+        v.put("contentType", m.getAttachmentId() == null ? null
+                : attachments.findMetaById(m.getAttachmentId()).map(AttachmentMeta::getContentType).orElse(null));
+        v.put("durationSec", m.getDurationSec());
         v.put("createdAt", m.getCreatedAt());
         v.put("readAt", m.getReadAt());
         return v;

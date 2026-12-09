@@ -5,7 +5,9 @@ import java.util.Set;
 public final class FileTypes {
     private FileTypes() {}
     public static final long MAX_BYTES = 10L * 1024 * 1024;
-    public static final Set<String> PURPOSES = Set.of("voice", "note", "vault");
+    public static final long PARTNER_MAX_BYTES = 5L * 1024 * 1024;
+    public static final Set<String> PURPOSES = Set.of("voice", "note", "vault", "partner");
+    public static final Set<String> PARTNER_IMAGES = Set.of("image/jpeg", "image/png", "image/webp");
     public static final Set<String> AUDIO = Set.of("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/aac");
     public static final Set<String> DOCS = Set.of("image/jpeg", "image/png", "image/webp", "application/pdf");
     /** Lower-case media type without parameters ("audio/webm;codecs=opus" becomes "audio/webm"). */
@@ -15,7 +17,12 @@ public final class FileTypes {
         return (i < 0 ? contentType : contentType.substring(0, i)).trim().toLowerCase(Locale.ROOT);
     }
     public static boolean allowed(String purpose, String type) {
+        if ("partner".equals(purpose)) return PARTNER_IMAGES.contains(type) || AUDIO.contains(type);
         return "voice".equals(purpose) ? AUDIO.contains(type) : DOCS.contains(type);
+    }
+    /** Largest accepted upload for a purpose. */
+    public static long maxBytes(String purpose) {
+        return "partner".equals(purpose) ? PARTNER_MAX_BYTES : MAX_BYTES;
     }
     public static boolean matchesMagic(byte[] b, String type) {
         return switch (type) {

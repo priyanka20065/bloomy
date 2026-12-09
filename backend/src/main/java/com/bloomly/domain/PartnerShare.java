@@ -24,6 +24,14 @@ public class PartnerShare {
     private boolean steps;
     @Column(name = "share_tasks", nullable = false)
     private boolean tasks;
+    /** Nullable so existing rows stay valid under ddl-auto update; null means blush. */
+    @Column(length = 20)
+    private String theme;
+
+    public static final java.util.Set<String> THEMES = java.util.Set.of(
+            "blush", "bunny", "hearts", "flowers", "stars", "clouds", "strawberry", "mint");
+    public String getTheme() { return theme == null ? "blush" : theme; }
+    public void setTheme(String theme) { this.theme = theme; }
 
     public PartnerShare() {}
 

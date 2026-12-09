@@ -440,7 +440,7 @@ class PartnerApiTest {
         assertEquals("Hi there", m1.get("text").asText());
         assertTrue(m1.get("mine").asBoolean());
         assertTrue(m1.get("readAt").isNull());
-        assertEquals(Set.of("id", "mine", "text", "createdAt", "readAt"), keys(m1));
+        assertEquals(Set.of("id", "mine", "text", "createdAt", "readAt", "kind", "attachmentId", "contentType", "durationSec"), keys(m1));
         Thread.sleep(5);
         JsonNode m2 = okCall("POST", "/api/partner/messages", b, Map.of("text", "x".repeat(1000)), 201);
 

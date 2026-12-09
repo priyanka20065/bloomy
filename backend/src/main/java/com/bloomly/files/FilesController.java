@@ -49,7 +49,8 @@ public class FilesController {
                            @RequestParam(value = "purpose", required = false) String purpose) throws IOException {
         if (purpose == null || !FileTypes.PURPOSES.contains(purpose)) throw err(HttpStatus.BAD_REQUEST, "bad_purpose", "purpose must be one of note, vault, voice");
         if (file.isEmpty()) throw err(HttpStatus.BAD_REQUEST, "empty_file", "The file is empty");
-        if (file.getSize() > FileTypes.MAX_BYTES) throw err(HttpStatus.PAYLOAD_TOO_LARGE, "too_large", "That file is too large (max 10 MB)");
+        if (file.getSize() > FileTypes.maxBytes(purpose)) throw err(HttpStatus.PAYLOAD_TOO_LARGE, "too_large",
+                "That file is too large (max " + (FileTypes.maxBytes(purpose) >> 20) + " MB)");
         String type = FileTypes.normalize(file.getContentType());
         if (!FileTypes.allowed(purpose, type)) throw err(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_type", "That file type is not allowed for " + purpose);
         byte[] plain = file.getBytes();

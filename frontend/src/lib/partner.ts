@@ -28,7 +28,7 @@ export interface Invite {
 
 export type PartnerState =
   | { linked: false; invite?: Invite }
-  | { linked: true; partner: { name: string }; myShare: Share; theirShare: Share; unread: number }
+  | { linked: true; partner: { name: string }; myShare: Share; theirShare: Share; unread: number; myTheme?: string }
 
 export interface MoodEntryView {
   date: string
@@ -56,8 +56,18 @@ export interface PartnerMessage {
   id: string
   mine: boolean
   text: string
+  /** Absent on older servers, which only have text messages. */
+  kind?: 'text' | 'photo' | 'audio'
+  attachmentId?: string | null
+  contentType?: string | null
+  durationSec?: number | null
   createdAt: string
   readAt: string | null
+}
+
+export interface MessageAttachment {
+  attachmentId: string
+  durationSec?: number
 }
 
 export const partnerApi = {
@@ -73,7 +83,9 @@ export const partnerApi = {
     api<RecordView<TaskData>>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { date, data } }),
   removeTask: (id: string) => api<void>(`/partner/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   messages: (after?: string) => api<PartnerMessage[]>('/partner/messages', { query: { after } }),
-  send: (text: string) => api<PartnerMessage>('/partner/messages', { method: 'POST', body: { text } }),
+  send: (text: string, attachment?: MessageAttachment) =>
+    api<PartnerMessage>('/partner/messages', { method: 'POST', body: { ...(text ? { text } : {}), ...attachment } }),
+  saveTheme: (theme: string) => api<{ theme: string }>('/partner/theme', { method: 'PUT', body: { theme } }),
   markRead: () => api<{ marked: number }>('/partner/messages/read', { method: 'POST' }),
 }
 

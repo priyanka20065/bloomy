@@ -17,9 +17,12 @@ public class PartnerCleanup {
     private final PartnerLinkRepository links;
     private final PartnerShareRepository shares;
     private final PartnerMessageRepository messages;
+    private final com.bloomly.domain.AttachmentRepository attachments;
 
     public PartnerCleanup(PartnerInviteRepository invites, PartnerLinkRepository links,
-                          PartnerShareRepository shares, PartnerMessageRepository messages) {
+                          PartnerShareRepository shares, PartnerMessageRepository messages,
+                          com.bloomly.domain.AttachmentRepository attachments) {
+        this.attachments = attachments;
         this.invites = invites;
         this.links = links;
         this.shares = shares;
@@ -32,6 +35,7 @@ public class PartnerCleanup {
         invites.deleteAllByOwner(user);
         PartnerLink link = links.findByUser(user).orElse(null);
         if (link == null) return false;
+        attachments.deleteAllOfLinkMessages(link.getId());
         messages.deleteAllByLink(link.getId());
         shares.deleteAllByLink(link.getId());
         links.delete(link);

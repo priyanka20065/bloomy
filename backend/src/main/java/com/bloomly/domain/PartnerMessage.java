@@ -24,6 +24,20 @@ public class PartnerMessage {
     private Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     @Column
     private Instant readAt;
+    /** Nullable so existing rows stay valid under ddl-auto update; null kind means text. */
+    @Column
+    private UUID attachmentId;
+    @Column(length = 10)
+    private String kind;
+    @Column
+    private Integer durationSec;
+
+    public UUID getAttachmentId() { return attachmentId; }
+    public void setAttachmentId(UUID attachmentId) { this.attachmentId = attachmentId; }
+    public String getKind() { return kind == null ? "text" : kind; }
+    public void setKind(String kind) { this.kind = kind; }
+    public Integer getDurationSec() { return durationSec; }
+    public void setDurationSec(Integer durationSec) { this.durationSec = durationSec; }
 
     public UUID getId() { return id; }
     public UUID getLinkId() { return linkId; }

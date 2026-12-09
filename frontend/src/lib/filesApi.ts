@@ -27,13 +27,13 @@ export const filesApi = {
   },
   list: (purpose?: string) => api<FileMeta[]>('/files', { query: { purpose } }),
   /** Downloads the decrypted bytes. The auth header is required, so this cannot be a plain <audio src>. */
-  async download(id: string): Promise<Blob> {
+  async download(id: string, base = '/files'): Promise<Blob> {
     const headers: Record<string, string> = {}
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
     let res: Response
     try {
-      res = await fetch(`${API_BASE}/files/${encodeURIComponent(id)}`, { headers })
+      res = await fetch(`${API_BASE}${base}/${encodeURIComponent(id)}`, { headers, cache: 'no-store' })
     } catch {
       reportNetworkFailure()
       throw new ApiError(0, 'Cannot reach the server. Please check your connection.')
