@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ProgressBar, PillButton } from '../ui'
 import { useReducedMotion } from '../../lib/bunny/motion'
 import type { Routine } from '../../data/routines'
@@ -101,7 +101,7 @@ export function RoutineSession({ routine, onClose, onLog }: { routine: Routine; 
 
   const idx = stepIndexAt(elapsedSec, total, routine.steps.length)
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/40 p-3 sm:items-center" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[58] flex items-end justify-center bg-on-surface/40 p-3 sm:items-center" onKeyDown={onKeyDown}>
       <div
         ref={dialog}
         role="dialog"

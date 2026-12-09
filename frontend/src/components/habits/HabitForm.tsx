@@ -123,14 +123,14 @@ export function HabitForm({ habit, template, onClose, onAdd, onUpdate, onArchive
   }
   const id = (n: string) => `${uid}-${n}`
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/40 sm:items-center sm:p-3" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[58] flex items-end justify-center bg-on-surface/40 sm:items-center sm:p-3" onKeyDown={onKeyDown}>
       <div
         ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id('title')}
         tabIndex={-1}
-        className="h-full w-full max-w-lg overflow-y-auto bg-surface-container-lowest p-5 shadow-glow-lg focus:outline-none sm:h-auto sm:max-h-full sm:rounded-3xl"
+        className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-surface-container-lowest px-5 pt-5 shadow-glow-lg focus:outline-none sm:h-auto sm:max-h-full sm:rounded-3xl"
       >
         <h2 id={id('title')} className="font-headline-md text-headline-md text-on-surface">
           {habit ? 'Edit habit' : 'Add a habit'}
@@ -200,7 +200,7 @@ export function HabitForm({ habit, template, onClose, onAdd, onUpdate, onArchive
               {error}
             </p>
           )}
-          <div className="flex flex-wrap gap-2 pb-2">
+          <div className="sticky bottom-0 -mx-5 mt-1 flex flex-wrap gap-2 border-t border-hairline bg-surface-container-lowest px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3">
             <PillButton type="submit" icon="check" disabled={busy}>
               Save
             </PillButton>

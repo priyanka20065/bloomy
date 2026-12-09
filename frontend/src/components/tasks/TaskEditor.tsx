@@ -102,7 +102,7 @@ export function TaskEditor({ task, initialTitle = '', onSave, onDelete, onClose 
     setRepeat('none')
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-on-surface/40 sm:items-center sm:p-4" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[58] flex items-stretch justify-center bg-on-surface/40 sm:items-center sm:p-4" onKeyDown={onKeyDown}>
       <div
         ref={dialog}
         role="dialog"

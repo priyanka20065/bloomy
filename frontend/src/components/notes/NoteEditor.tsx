@@ -172,7 +172,7 @@ export function NoteEditor({ note, startKind, api, onClose }: { note: Note | nul
   const heading = note ? 'Edit note' : kind === 'checklist' ? 'New checklist' : 'New note'
   const attachmentIds = note?.attachments ?? []
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-on-surface/40 sm:items-center sm:p-4" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[58] flex items-stretch justify-center bg-on-surface/40 sm:items-center sm:p-4" onKeyDown={onKeyDown}>
       <div
         ref={dialog}
         role="dialog"

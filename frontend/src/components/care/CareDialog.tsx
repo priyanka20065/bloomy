@@ -182,7 +182,7 @@ export function CareDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/40 transition-colors duration-200 motion-reduce:transition-none sm:items-center sm:p-4"
+      className="fixed inset-0 z-[58] flex items-end justify-center bg-on-surface/40 transition-colors duration-200 motion-reduce:transition-none sm:items-center sm:p-4"
       onKeyDown={handleKeyDown}
     >
       <div
